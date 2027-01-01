@@ -1,0 +1,6 @@
+{
+  "name": "ROZZOR — Textile & Clothing Storefront",
+  "description": "Premium textile, cotton fabric, men's clothing, readymade garments, and dress materials e-commerce foundation with four-portal role-based architecture and independent Supabase readiness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

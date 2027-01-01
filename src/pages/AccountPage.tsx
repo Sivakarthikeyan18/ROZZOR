@@ -1,0 +1,337 @@
+import { useState, type FormEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useRozzor } from '../context/RozzorContext.tsx';
+import { getAuthToken, rozzorApi } from '../services/api.ts';
+import { ROLE_LABELS } from '../shared/types.ts';
+import { AmbientBackdrop } from '../components/AmbientBackdrop.tsx';
+
+export function AccountPage() {
+  const { user, setSession, signOut, navigate, showToast } = useRozzor();
+
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [fullName, setFullName] = useState(user?.fullName ?? '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [address, setAddress] = useState(user?.address ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleAuth = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const result =
+        mode === 'login'
+          ? await rozzorApi.login({ email, password })
+          : await rozzorApi.register({ fullName, email, password, phone });
+      setSession(result.token, result.user);
+      setFullName(result.user.fullName);
+      setPhone(result.user.phone);
+      setAddress(result.user.address);
+      showToast(`Signed in as ${result.user.fullName}.`, 'success');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to authenticate.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleProfileSave = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const { user: updated } = await rozzorApi.updateProfile({ fullName, phone, address });
+      setSession(getAuthToken(), updated);
+      showToast('Profile details updated.', 'success');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update profile.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!user) {
+    return (
+      <main className="relative overflow-x-clip px-4 py-12 sm:px-6">
+        <AmbientBackdrop variant="warm" />
+        <div className="relative z-10 mx-auto max-w-lg">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-silver-muted transition-colors hover:text-platinum cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Storefront</span>
+          </button>
+          <div className="editorial-card-surface rounded-3xl p-7 sm:p-9">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-silver">
+            Customer Portal
+          </p>
+          <h1 className="mt-1.5 font-display text-3xl font-semibold text-platinum">
+            {mode === 'login' ? 'Sign in to your account' : 'Create a customer account'}
+          </h1>
+          <p className="mt-2 text-sm text-silver-muted">
+            Keep track of orders and contact details. Team members should use the dedicated Portal Sign In page.
+          </p>
+
+          <div className="mt-6 flex rounded-lg border border-charcoal bg-jet p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+              }}
+              className={`flex-1 rounded-md py-2 text-xs font-medium cursor-pointer ${
+                mode === 'login' ? 'bg-silver text-jet' : 'text-silver-muted hover:text-platinum'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError(null);
+              }}
+              className={`flex-1 rounded-md py-2 text-xs font-medium cursor-pointer ${
+                mode === 'register' ? 'bg-silver text-jet' : 'text-silver-muted hover:text-platinum'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {error && (
+            <div className="mt-4 rounded-lg border border-silver/40 bg-charcoal px-3 py-2 text-xs text-platinum">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleAuth} className="mt-5 space-y-4">
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="acc-name" className="block text-xs font-medium text-silver-light">
+                  Full name
+                </label>
+                <input
+                  id="acc-name"
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+                />
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="acc-email" className="block text-xs font-medium text-silver-light">
+                Email address
+              </label>
+              <input
+                id="acc-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="acc-password" className="block text-xs font-medium text-silver-light">
+                Password {mode === 'register' && '(minimum 8 characters)'}
+              </label>
+              <input
+                id="acc-password"
+                type="password"
+                required
+                minLength={mode === 'register' ? 8 : 1}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+              />
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="acc-phone" className="block text-xs font-medium text-silver-light">
+                  Phone number (optional)
+                </label>
+                <input
+                  id="acc-phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+                />
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-lg bg-silver px-5 py-3 text-sm font-semibold text-jet transition-colors hover:bg-platinum disabled:opacity-50 cursor-pointer"
+            >
+              {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Customer Account'}
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-charcoal pt-4 text-center">
+            <button
+              type="button"
+              onClick={() => navigate('/portal-access')}
+              className="text-xs font-medium text-silver underline underline-offset-4 hover:text-platinum cursor-pointer"
+            >
+              CEO, Manager, or Staff Portal Sign In
+            </button>
+          </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="relative overflow-x-clip">
+      <section className="relative overflow-hidden border-b border-charcoal">
+        <AmbientBackdrop variant="subtle" />
+        <div className="relative z-10 mx-auto flex max-w-4xl flex-wrap items-end justify-between gap-4 px-4 pb-7 pt-8 sm:px-6 lg:px-8">
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-silver-muted transition-colors hover:text-platinum cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Storefront</span>
+            </button>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-silver">
+              {ROLE_LABELS[user.role]} Account
+            </p>
+            <h1 className="mt-1.5 font-display text-3xl font-semibold text-platinum sm:text-4xl">
+              {user.fullName}
+            </h1>
+            <p className="mt-1 text-sm text-silver-muted">{user.email}</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {user.role !== 'customer' && (
+              <button
+                type="button"
+                onClick={() => navigate(`/${user.role}`)}
+                className="rounded-xl bg-silver px-4 py-2 text-xs font-medium text-jet transition-colors hover:bg-platinum cursor-pointer"
+              >
+                Open {ROLE_LABELS[user.role]} Portal
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={signOut}
+              className="rounded-xl border border-charcoal-light bg-charcoal-dark px-4 py-2 text-xs font-medium text-silver-light transition-colors hover:bg-charcoal cursor-pointer"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="grid gap-8 md:grid-cols-12">
+          <form
+            onSubmit={handleProfileSave}
+            className="editorial-card-surface space-y-4 rounded-3xl p-6 sm:p-7 md:col-span-7"
+          >
+          <h2 className="font-display text-xl font-semibold text-platinum">Profile Details</h2>
+
+          {error && (
+            <div className="rounded-lg border border-silver/40 bg-charcoal px-3 py-2 text-xs text-platinum">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="prof-name" className="block text-xs font-medium text-silver-light">
+              Full name
+            </label>
+            <input
+              id="prof-name"
+              type="text"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prof-phone" className="block text-xs font-medium text-silver-light">
+              Phone number
+            </label>
+            <input
+              id="prof-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prof-addr" className="block text-xs font-medium text-silver-light">
+              Saved address (placeholder)
+            </label>
+            <textarea
+              id="prof-addr"
+              rows={3}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-charcoal-light bg-jet px-3 py-2 text-sm text-platinum focus:border-silver focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded-lg bg-silver px-5 py-2.5 text-sm font-medium text-jet hover:bg-platinum disabled:opacity-50 cursor-pointer"
+          >
+            Save Changes
+          </button>
+        </form>
+
+        <div className="space-y-4 md:col-span-5">
+          <div className="rounded-2xl border border-charcoal-light bg-charcoal-dark p-6">
+            <h2 className="font-display text-xl font-semibold text-platinum">Quick Links</h2>
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('/orders')}
+                className="rounded-lg border border-charcoal-light bg-jet px-4 py-2.5 text-left text-sm font-medium text-silver-light hover:bg-charcoal cursor-pointer"
+              >
+                View Order History
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/wishlist')}
+                className="rounded-lg border border-charcoal-light bg-jet px-4 py-2.5 text-left text-sm font-medium text-silver-light hover:bg-charcoal cursor-pointer"
+              >
+                View Saved Wishlist
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/cart')}
+                className="rounded-lg border border-charcoal-light bg-jet px-4 py-2.5 text-left text-sm font-medium text-silver-light hover:bg-charcoal cursor-pointer"
+              >
+                Open Shopping Cart
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </main>
+  );
+}

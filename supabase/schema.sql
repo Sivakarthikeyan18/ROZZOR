@@ -1,0 +1,17 @@
+-- =============================================================================
+-- DEPRECATED LEGACY SCHEMA FILE
+-- =============================================================================
+-- This file has been superseded by versioned migrations in /supabase/migrations/:
+--
+--   1. /supabase/migrations/0001_rozzor_full_schema.sql
+--      Full normalized schema, enums, updated_at triggers, indexes, and RLS.
+--
+--   2. /supabase/migrations/0002_rozzor_atomic_orders.sql
+--      Transactional atomic order creation + stock deduction + idempotency RPC.
+--
+--   3. /supabase/seed_demo.sql (OPTIONAL, non-production)
+--      Demonstration placeholder catalogue & unapproved draft promotions.
+--
+-- Run those files ONLY inside the dedicated, independent ROZZOR Supabase project.
+-- Do NOT connect to or modify any separate existing Supabase project.
+-- =============================================================================
