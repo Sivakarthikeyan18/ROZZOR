@@ -35,15 +35,15 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
         aria-label="Close invoice modal"
       />
 
-      <div className="rozzor-modal-in relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-charcoal-light bg-charcoal-dark p-8 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.8)] print:max-h-none print:rounded-none print:border-0 print:bg-white print:text-black print:shadow-none sm:p-10">
+      <div className="rozzor-modal-in rozzor-squircle relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto border border-charcoal-light bg-charcoal-dark p-8 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.8)] print:max-h-none print:rounded-none print:border-0 print:bg-white print:text-black print:shadow-none sm:p-10">
         <div className="flex items-center justify-between border-b border-charcoal pb-5 print:border-neutral-300">
           <div>
             <div className="flex items-center gap-2">
               <span className="font-display text-2xl font-bold tracking-[0.04em] text-platinum print:text-black">
                 ROZZOR<span className="text-silver print:text-neutral-600">.</span>
               </span>
-              <span className="rounded-[2px] border border-silver/30 bg-charcoal px-2 py-0.5 text-[10px] font-semibold text-silver-bright uppercase tracking-wider print:border-neutral-400 print:bg-neutral-100 print:text-black">
-                Official Tax Invoice
+              <span className="rozzor-squircle-xs border border-silver/30 bg-charcoal px-2.5 py-0.5 text-[10px] font-semibold text-silver-bright uppercase tracking-wider print:border-neutral-400 print:bg-neutral-100 print:text-black">
+                Tax Invoice
               </span>
             </div>
             <p className="mt-1 text-xs text-silver-muted font-mono-tabular print:text-neutral-600">
@@ -128,7 +128,7 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
             <button
               type="button"
               onClick={handleCopySummary}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-charcoal-light bg-jet px-4 py-2 text-xs font-medium text-silver-light hover:bg-charcoal cursor-pointer"
+              className="rozzor-squircle-sm inline-flex items-center gap-1.5 border border-charcoal-light bg-jet px-4 py-2 text-xs font-medium text-silver-light hover:bg-charcoal cursor-pointer"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-silver-bright" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -136,7 +136,7 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-[2px] bg-silver px-5 py-2 text-xs font-semibold text-jet hover:bg-platinum cursor-pointer"
+              className="rozzor-squircle-sm inline-flex items-center gap-1.5 bg-silver px-5 py-2 text-xs font-semibold text-jet hover:bg-platinum cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Print Invoice</span>

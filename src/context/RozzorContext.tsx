@@ -54,6 +54,8 @@ interface RozzorContextValue {
   clearCart: () => void;
   cartDrawerOpen: boolean;
   setCartDrawerOpen: (open: boolean) => void;
+  contactModalOpen: boolean;
+  setContactModalOpen: (open: boolean) => void;
   wishlist: string[];
   toggleWishlist: (productId: string) => void;
   isWishlisted: (productId: string) => boolean;
@@ -99,6 +101,7 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>(() => loadStoredArray<CartItem>(CART_STORAGE_KEY));
   const [wishlist, setWishlist] = useState<string[]>(() => loadStoredArray<string>(WISHLIST_STORAGE_KEY));
   const [cartDrawerOpen, setCartDrawerOpen] = useState<boolean>(false);
+  const [contactModalOpen, setContactModalOpen] = useState<boolean>(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [theme, setTheme] = useState<RozzorTheme>(() => {
@@ -376,6 +379,8 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       clearCart,
       cartDrawerOpen,
       setCartDrawerOpen,
+      contactModalOpen,
+      setContactModalOpen,
       wishlist,
       toggleWishlist,
       isWishlisted,
@@ -416,6 +421,7 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       removeFromCart,
       clearCart,
       cartDrawerOpen,
+      contactModalOpen,
       wishlist,
       toggleWishlist,
       isWishlisted,

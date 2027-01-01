@@ -29,21 +29,21 @@ export function FabricCalculator({ variants, basePriceInr, unitLabel }: FabricCa
   const totalCost = Math.round(unitPrice * meters + stitchingCost);
 
   return (
-    <div className="editorial-card-surface rounded-3xl p-6 sm:p-7 space-y-5 border border-charcoal-light">
+    <div className="editorial-card-surface rozzor-squircle p-6 sm:p-7 space-y-5 border border-charcoal-light">
       <div className="flex items-center justify-between border-b border-charcoal pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-silver/30 bg-charcoal text-silver">
+          <div className="rozzor-squircle-xs inline-flex h-9 w-9 items-center justify-center border border-silver/30 bg-charcoal text-silver">
             <Calculator className="h-4 w-4" />
           </div>
           <div>
             <h3 className="font-display text-lg font-semibold text-platinum">
               Textile Meter & Tailoring Estimator
             </h3>
-            <p className="text-xs text-silver-muted">Calculate required yardage & custom tailoring packages</p>
+            <p className="text-xs text-silver-muted">Estimate cloth meterage and optional stitching</p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-[2px] bg-silver px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-jet">
-          STOCKWISE™ Ready
+        <span className="rozzor-squircle-xs inline-flex items-center gap-1 bg-silver px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-jet">
+          Live Stock
         </span>
       </div>
 
@@ -60,7 +60,7 @@ export function FabricCalculator({ variants, basePriceInr, unitLabel }: FabricCa
                   key={v.id}
                   type="button"
                   onClick={() => setSelectedVariantId(v.id)}
-                  className={`inline-flex items-center gap-2 rounded-[2px] border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`rozzor-squircle-xs inline-flex items-center gap-2 border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'border-silver bg-silver text-jet'
                       : 'border-charcoal-light bg-charcoal-dark text-silver-light hover:bg-charcoal'
@@ -122,7 +122,7 @@ export function FabricCalculator({ variants, basePriceInr, unitLabel }: FabricCa
                 key={opt.id}
                 type="button"
                 onClick={() => setStitchType(opt.id as typeof stitchType)}
-                className={`flex flex-col items-start rounded-[2px] border p-3 text-left transition-colors cursor-pointer ${
+                className={`rozzor-squircle-sm flex flex-col items-start border p-3 text-left transition-colors cursor-pointer ${
                   active
                     ? 'border-silver bg-charcoal ring-1 ring-silver'
                     : 'border-charcoal-light bg-charcoal-dark hover:bg-charcoal'

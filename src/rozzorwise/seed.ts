@@ -211,10 +211,10 @@ export function createSeedState(): RwState {
   return {
     version: 1,
     settings: {
-      shopName: 'ROZZOR Textiles & Menswear',
-      contactEmail: 'ops@rozzor.example',
-      contactPhone: '+91 98400 00000',
-      address: 'Flagship Showroom · Configure in Settings',
+      shopName: 'ROBO Garments · ROZZOR Menswear',
+      contactEmail: 'robogarmentstvl@gmail.com',
+      contactPhone: '+91 98651 09136',
+      address: 'Tirunelveli, Tamil Nadu (8.6444, 77.7445)',
       gstin: '33AAACR0000A1Z5 (Sample)',
       currency: 'INR',
       defaultMinStock: 10,

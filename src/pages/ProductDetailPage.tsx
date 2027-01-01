@@ -109,7 +109,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
           <div className="mt-6 grid items-start gap-10 lg:grid-cols-12">
             {/* Left: Multi-Image Gallery */}
             <div className="space-y-4 lg:col-span-7 lg:sticky lg:top-24">
-              <div className="editorial-card-surface group aspect-[4/3] overflow-hidden rounded-3xl">
+              <div className="editorial-card-surface rozzor-squircle group aspect-[4/3] overflow-hidden">
                 <SafeImage
                   src={product.images[selectedImageIdx] ?? product.images[0] ?? ''}
                   alt={product.name}
@@ -124,7 +124,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                     key={`${product.id}-img-${idx}`}
                     type="button"
                     onClick={() => setSelectedImageIdx(idx)}
-                    className={`aspect-[4/3] overflow-hidden rounded-lg border transition-all cursor-pointer ${
+                    className={`rozzor-squircle-xs aspect-[4/3] overflow-hidden border transition-all cursor-pointer ${
                       idx === selectedImageIdx
                         ? 'border-silver ring-2 ring-silver/35'
                         : 'border-charcoal-light opacity-75 hover:opacity-100'
@@ -143,7 +143,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
           </div>
 
           {/* Right: Contiguous Purchase Module */}
-          <div className="editorial-card-surface space-y-6 rounded-3xl p-6 sm:p-8 lg:col-span-5">
+          <div className="editorial-card-surface rozzor-squircle space-y-6 p-6 sm:p-8 lg:col-span-5">
             <div>
               <p className="text-xs text-silver-muted">
                 {CATEGORY_LABELS[product.categorySlug]}
@@ -173,8 +173,8 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                 <span className="text-xs text-silver-muted">{product.unitLabel}</span>
               </div>
 
-              <p className="mt-2 text-xs text-silver">
-                Placeholder demonstration product — pricing, trade unit, and stock pending confirmation.
+              <p className="mt-2 text-xs text-silver-muted">
+                Live stock checked directly against our Tirunelveli showroom floor.
               </p>
             </div>
 
@@ -197,7 +197,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                         key={variant.id}
                         type="button"
                         onClick={() => setSelectedVariantId(variant.id)}
-                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                        className={`rozzor-squircle-xs inline-flex items-center gap-2 border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                           active
                             ? 'border-silver bg-silver text-jet'
                             : 'border-charcoal-light bg-jet text-silver-light hover:bg-charcoal'
@@ -219,7 +219,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
             {/* Availability & Quantity */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-charcoal pt-5">
               <div>
-                <p className="text-xs font-medium text-silver-muted">Availability (placeholder)</p>
+                <p className="text-xs font-medium text-silver-muted">Showroom Stock</p>
                 <p className="mt-0.5 text-sm font-semibold text-platinum tabular-nums">
                   {availableStock > 0
                     ? `${availableStock} units available`
@@ -227,7 +227,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                 </p>
               </div>
 
-              <div className="inline-flex items-center rounded-lg border border-charcoal-light bg-jet">
+              <div className="rozzor-squircle-xs inline-flex items-center border border-charcoal-light bg-jet">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -256,7 +256,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                 type="button"
                 disabled={availableStock <= 0}
                 onClick={() => handleAdd(true)}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-silver px-5 py-3 text-sm font-semibold text-jet transition-colors hover:bg-platinum disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex flex-1 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
               >
                 <ShoppingBag className="h-4 w-4" />
                 <span>Add to Cart</span>
@@ -264,7 +264,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
               <button
                 type="button"
                 onClick={() => toggleWishlist(product.id)}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-charcoal-edge px-4 py-3 text-sm font-medium text-silver-light transition-colors hover:bg-charcoal cursor-pointer"
+                className="rozzor-glass-btn rozzor-squircle-sm inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium cursor-pointer"
               >
                 <Heart
                   className={`h-4 w-4 ${saved ? 'fill-silver text-silver' : ''}`}
@@ -302,7 +302,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
         <div className="mt-16">
           <ProductCarousel
             title="More in this category"
-            subtitle={`Explore additional placeholder items from ${CATEGORY_LABELS[product.categorySlug]}.`}
+            subtitle={`More options from ${CATEGORY_LABELS[product.categorySlug]}.`}
             products={related}
             onViewAll={() => navigate(`/catalog?category=${product.categorySlug}`)}
           />

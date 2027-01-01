@@ -4,6 +4,7 @@ import { useRozzor } from '../context/RozzorContext.tsx';
 import { ROLE_LABELS } from '../shared/types.ts';
 import type { AiPortalScope } from '../shared/aiTypes.ts';
 import { RozzorAssistantDrawer } from './RozzorAssistant.tsx';
+import { RozzorBrandLockup } from './RozzorBrandMark.tsx';
 
 export interface PortalNavItem {
   id: string;
@@ -58,14 +59,8 @@ export function PortalShell({
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-charcoal px-5">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="rozzor-silver-text font-display text-xl font-bold tracking-[0.04em] cursor-pointer"
-          >
-            ROZZOR<span className="text-silver">.</span>
-          </button>
+        <div className="flex h-16 items-center justify-between border-b border-charcoal px-4">
+          <RozzorBrandLockup compact showSubline={false} onClick={() => navigate('/')} />
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}

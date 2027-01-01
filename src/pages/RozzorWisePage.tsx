@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
+import { RozzorShirtCrest } from '../components/RozzorBrandMark.tsx';
 import { useRozzorWise } from '../rozzorwise/store.ts';
 import {
   RW_ROLE_ALLOWED_TABS,
@@ -162,18 +163,23 @@ export function RozzorWisePage() {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-charcoal px-5">
+        <div className="flex h-16 items-center justify-between border-b border-charcoal px-4">
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="flex items-baseline gap-0.5 cursor-pointer"
+            className="flex items-center gap-2.5 cursor-pointer"
             aria-label="ROZZOR Storefront"
           >
-            <span className="rozzor-silver-text font-display text-xl font-bold tracking-[0.04em]">
-              ROZZOR
+            <span className="rozzor-glass-btn inline-flex h-8 w-8 items-center justify-center rounded-[5px]">
+              <RozzorShirtCrest size={18} className="text-platinum" />
             </span>
-            <span className="font-sans text-sm font-semibold tracking-tight text-silver">
-              Wise
+            <span className="flex items-baseline gap-0.5">
+              <span className="rozzor-silver-text font-display text-lg font-bold tracking-[0.12em]">
+                ROZZOR
+              </span>
+              <span className="font-sans text-xs font-semibold tracking-tight text-silver">
+                Wise
+              </span>
             </span>
           </button>
           <button

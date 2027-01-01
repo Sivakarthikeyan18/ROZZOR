@@ -102,20 +102,20 @@ export function CatalogPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Storefront</span>
           </button>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-silver">
-            ROZZOR Catalogue · Placeholder demonstration data
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-silver-dim">
+            ROZZOR Menswear Archive
           </p>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-platinum sm:text-5xl">
-            {activeCategoryObj ? activeCategoryObj.name : 'All Products'}
+            {activeCategoryObj ? activeCategoryObj.name : 'All Garments & Cloth'}
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver-muted">
             {activeCategoryObj
               ? activeCategoryObj.description
-              : 'Browse confirmed categories spanning men’s clothing and fabrics, cotton fabrics, readymade garments, and dress materials.'}
+              : 'Tailored cotton shirting, raw yardage bolts, hoodies, cargos, shirts, and unstitched menswear suiting.'}
           </p>
 
           <div className="mt-7 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="ambient-glass-panel flex flex-wrap items-center gap-1.5 rounded-2xl p-1.5">
+            <div className="ambient-glass-panel rozzor-squircle-md flex flex-wrap items-center gap-1.5 p-1.5">
               <button
                 type="button"
                 onClick={() => selectCategory('all')}

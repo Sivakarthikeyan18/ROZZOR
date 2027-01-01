@@ -42,8 +42,8 @@ export function OrdersPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Storefront</span>
           </button>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-silver">
-            Customer Orders · Placeholder history
+          <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.16em] text-silver">
+            Customer Orders · Tracked Dispatch
           </p>
           <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-tight text-platinum sm:text-4xl">
             Order History
@@ -79,17 +79,17 @@ export function OrdersPage() {
           {error}
         </div>
       ) : orders.length === 0 ? (
-        <div className="editorial-card-surface mt-4 rounded-3xl p-12 text-center">
+        <div className="editorial-card-surface rozzor-squircle mt-4 p-12 text-center">
           <h2 className="font-display text-xl font-semibold text-platinum">
             No orders submitted under this account yet
           </h2>
           <p className="mt-2 text-sm text-silver-muted">
-            Submit a demonstration order request from your cart to see it tracked here.
+            Place an order from your shopping cart to view status updates and invoices here.
           </p>
           <button
             type="button"
             onClick={() => navigate('/catalog')}
-            className="mt-6 rounded-xl bg-silver px-5 py-2.5 text-sm font-medium text-jet transition-colors hover:bg-platinum cursor-pointer"
+            className="rozzor-glass-btn-solid rozzor-squircle-sm mt-6 px-5 py-2.5 text-sm font-semibold cursor-pointer"
           >
             Browse Catalogue
           </button>
@@ -229,10 +229,10 @@ export function OrdersPage() {
                       <button
                         type="button"
                         onClick={() => setInvoiceOrder(order)}
-                        className="inline-flex items-center gap-1.5 rounded-[2px] border border-charcoal-edge bg-charcoal-dark px-4 py-2 text-xs font-semibold text-platinum hover:border-silver hover:bg-silver hover:text-jet cursor-pointer"
+                        className="rozzor-glass-btn rozzor-squircle-sm inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 text-silver" />
-                        <span>View STOCKWISE™ Tax Invoice</span>
+                        <span>View Tax Invoice</span>
                       </button>
                     </div>
                   </div>

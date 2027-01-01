@@ -69,7 +69,7 @@ export function ProductCarousel({
           <button
             type="button"
             onClick={() => scrollRow('left')}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[2px] border border-silver/30 bg-transparent text-silver-light transition-colors duration-200 hover:border-silver hover:bg-silver hover:text-jet cursor-pointer"
+            className="rozzor-glass-btn rozzor-squircle-sm inline-flex h-11 w-11 items-center justify-center cursor-pointer"
             aria-label={`Scroll ${title} left`}
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
@@ -77,7 +77,7 @@ export function ProductCarousel({
           <button
             type="button"
             onClick={() => scrollRow('right')}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[2px] border border-silver/30 bg-transparent text-silver-light transition-colors duration-200 hover:border-silver hover:bg-silver hover:text-jet cursor-pointer"
+            className="rozzor-glass-btn rozzor-squircle-sm inline-flex h-11 w-11 items-center justify-center cursor-pointer"
             aria-label={`Scroll ${title} right`}
           >
             <ChevronRight className="h-4 w-4" strokeWidth={1.5} />

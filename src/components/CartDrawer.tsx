@@ -46,7 +46,7 @@ export function CartDrawer() {
             <div className="flex h-full flex-col items-center justify-center text-center">
               <p className="text-base font-medium text-platinum">Your cart is currently empty</p>
               <p className="mt-2 max-w-xs text-sm text-silver-muted">
-                Browse men’s clothing and fabrics, cotton fabrics, readymade garments, and dress materials.
+                Browse tailored men’s shirting, combed cotton fabrics, readymade shirts &amp; kurtas, and suiting sets.
               </p>
               <button
                 type="button"

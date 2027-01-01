@@ -6,6 +6,7 @@ import { CartDrawer } from './components/CartDrawer.tsx';
 import { QuickViewModal } from './components/QuickViewModal.tsx';
 import { PortalGuard } from './components/PortalGuard.tsx';
 import { RozzorAssistantLauncher } from './components/RozzorAssistant.tsx';
+import { ContactPopupModal } from './components/ContactPopupModal.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { CatalogPage } from './pages/CatalogPage.tsx';
 import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
@@ -19,6 +20,8 @@ import { ManagerPortalPage } from './pages/ManagerPortalPage.tsx';
 import { StaffPortalPage } from './pages/StaffPortalPage.tsx';
 import { RozzorWisePage } from './pages/RozzorWisePage.tsx';
 import { RozzorAiPage } from './pages/RozzorAiPage.tsx';
+import { AboutPage } from './pages/AboutPage.tsx';
+import { FaqPage } from './pages/FaqPage.tsx';
 
 function ToastBanner() {
   const { toast, dismissToast } = useRozzor();
@@ -35,7 +38,7 @@ function ToastBanner() {
     <div
       role="status"
       aria-live="polite"
-      className={`rozzor-modal-in fixed bottom-20 right-5 z-50 flex max-w-sm items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-[0_18px_40px_-14px_rgba(0,0,0,0.75)] backdrop-blur-md ${toneClass}`}
+      className={`rozzor-modal-in rozzor-squircle-md fixed bottom-20 right-5 z-50 flex max-w-sm items-center gap-3 border px-4 py-3 text-sm font-medium shadow-[0_18px_40px_-14px_rgba(0,0,0,0.75)] backdrop-blur-md ${toneClass}`}
     >
       <span>{toast.message}</span>
       <button
@@ -121,6 +124,10 @@ function RozzorRouter() {
   let page = <HomePage />;
   if (normalized === '/catalog') {
     page = <CatalogPage />;
+  } else if (normalized === '/about') {
+    page = <AboutPage />;
+  } else if (normalized === '/faq') {
+    page = <FaqPage />;
   } else if (normalized.startsWith('/product/')) {
     const slug = normalized.slice('/product/'.length);
     page = <ProductDetailPage slug={slug} />;
@@ -142,7 +149,7 @@ function RozzorRouter() {
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="mt-6 rounded-lg bg-silver px-5 py-2.5 text-sm font-semibold text-jet hover:bg-platinum cursor-pointer"
+          className="rozzor-glass-btn-solid rozzor-squircle-sm mt-6 px-5 py-2.5 text-sm font-semibold cursor-pointer"
         >
           Return Home
         </button>
@@ -159,6 +166,7 @@ function RozzorRouter() {
       <StoreFooter />
       <CartDrawer />
       <QuickViewModal />
+      <ContactPopupModal />
       <RozzorAssistantLauncher scope="storefront" />
       <ToastBanner />
     </div>

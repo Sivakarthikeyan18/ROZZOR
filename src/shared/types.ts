@@ -309,7 +309,7 @@ export const CATEGORY_LABELS: Record<CategorySlug, string> = {
   'mens-clothing-fabrics': "Men's Clothing & Fabrics",
   'cotton-fabrics': 'Cotton Fabrics',
   'readymade-garments': 'Readymade Garments',
-  'dress-materials': 'Dress Materials',
+  'dress-materials': "Suiting & Kurta Sets",
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

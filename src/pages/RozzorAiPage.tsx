@@ -29,6 +29,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
+import { RozzorShirtCrest } from '../components/RozzorBrandMark.tsx';
 import type {
   AiAttachmentMeta,
   AiChatMessage,
@@ -414,7 +415,7 @@ export function RozzorAiPage() {
     {
       icon: Layers,
       title: 'Fabric & Weave Guide',
-      desc: 'Compare GSM, breathable cottons, menswear suitings, and dress sets.',
+      desc: 'Compare GSM, breathable cotton shirtings, and structured menswear suiting sets.',
       onClick: () => void sendMessage('Compare ROZZOR cotton fabrics and menswear weaves available right now.'),
     },
     {
@@ -680,14 +681,16 @@ export function RozzorAiPage() {
       >
         <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4">
           <div className="flex items-center gap-2.5">
-            <span className="rozzor-glass-btn-solid flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-              <Sparkles className="h-4 w-4" strokeWidth={2} />
+            <span className="rozzor-glass-btn-solid flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
+              <RozzorShirtCrest size={20} />
             </span>
             <div>
-              <p className="font-display text-sm font-bold tracking-[0.04em] text-platinum">
+              <p className="font-display text-sm font-bold tracking-[0.12em] text-platinum">
                 ROZZOR AI
               </p>
-              <p className="text-[11px] text-silver-dim">Multimodal Textile AI</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-silver-dim">
+                Menswear Concierge
+              </p>
             </div>
           </div>
           <button

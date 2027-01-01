@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Layers, Lock, Scissors, Search, ShieldCheck, Store } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Compass, HelpCircle, Search, Sparkles } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { PromoTickerBar } from '../components/PromoTickerBar.tsx';
 import { HeroCarousel } from '../components/HeroCarousel.tsx';
@@ -9,6 +9,8 @@ import { ProductCard } from '../components/ProductCard.tsx';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { AmbientBackdrop } from '../components/AmbientBackdrop.tsx';
 import { EditorialReveal } from '../components/EditorialReveal.tsx';
+import { MenswearTagsShowcase } from '../components/MenswearTagsShowcase.tsx';
+import { InteractiveOutfitFigure } from '../components/InteractiveOutfitFigure.tsx';
 
 export function HomePage() {
   const {
@@ -21,6 +23,7 @@ export function HomePage() {
     storeError,
     refreshStorefront,
     navigate,
+    setContactModalOpen,
   } = useRozzor();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -34,12 +37,12 @@ export function HomePage() {
     return (
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-10">
         <div className="grid gap-8 lg:grid-cols-12">
-          <div className="rozzor-skeleton min-h-[420px] rounded-2xl lg:col-span-6" />
+          <div className="rozzor-skeleton rozzor-squircle min-h-[420px] lg:col-span-6" />
           <div className="flex flex-col justify-center space-y-5 lg:col-span-6">
-            <div className="rozzor-skeleton h-3 w-44 rounded-full" />
-            <div className="rozzor-skeleton h-16 w-4/5 rounded-sm" />
-            <div className="rozzor-skeleton h-16 w-3/5 rounded-sm" />
-            <div className="rozzor-skeleton h-12 w-52 rounded-full" />
+            <div className="rozzor-skeleton rozzor-squircle-xs h-3 w-44" />
+            <div className="rozzor-skeleton rozzor-squircle-sm h-16 w-4/5" />
+            <div className="rozzor-skeleton rozzor-squircle-sm h-16 w-3/5" />
+            <div className="rozzor-skeleton rozzor-squircle-sm h-12 w-52" />
           </div>
         </div>
       </main>
@@ -56,7 +59,7 @@ export function HomePage() {
         <button
           type="button"
           onClick={() => void refreshStorefront()}
-          className="mt-6 rounded-full bg-silver px-6 py-3 text-sm font-medium text-jet hover:bg-platinum cursor-pointer"
+          className="rozzor-squircle-sm mt-6 bg-silver px-6 py-3 text-sm font-medium text-jet hover:bg-platinum cursor-pointer"
         >
           Try Again
         </button>
@@ -84,22 +87,22 @@ export function HomePage() {
   const secondaryCollections = collections.filter((c) => c.id !== featuredCollection?.id);
 
   return (
-    <main className="pb-6">
-      {/* 1. 50/50 Editorial Split Hero (NobleNest + Luxury Watch style) */}
+    <main className="pb-8">
+      {/* 1. 50/50 Split Hero */}
       <HeroCarousel banners={banners} promotions={promotions} onNavigate={navigate} />
 
-      {/* Live Approved Promotional Ticker */}
+      {/* Live Promotional Ticker */}
       <div className="pt-5">
         <PromoTickerBar />
       </div>
 
-      {/* 2. Centered Minimal "New Arrival" 3-Up Showcase (Watch Store style) */}
+      {/* 2. New Arrival 3-Up Showcase */}
       {newArrivals.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-10 lg:py-20" aria-label="New arrivals">
           <EditorialReveal>
             <div className="mb-10 text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
-                Fresh From The Loom
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
+                Just Off The Loom
               </p>
               <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-platinum sm:text-[42px]">
                 New Arrival
@@ -114,23 +117,23 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 3. High-Contrast 4-Up Portrait Pillars — "Find Your Signature Weave" */}
+      {/* 3. Monochrome 4-Up Category Squircle Cards */}
       {categories.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10 lg:py-14" aria-label="Shop by category">
           <EditorialReveal>
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
-                  Four Core Pillars
+                <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
+                  Menswear Categories
                 </p>
                 <h2 className="mt-1 font-display text-3xl font-medium tracking-tight text-platinum sm:text-[38px]">
-                  Find Your Signature Weave
+                  Cloth Bolts &amp; Ready Cuts
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('/catalog')}
-                className="rozzor-glass-btn-solid inline-flex min-h-[42px] items-center gap-2 rounded-full px-6 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[42px] items-center gap-2 px-6 text-xs font-semibold whitespace-nowrap cursor-pointer"
               >
                 <span>View All Products</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -143,7 +146,7 @@ export function HomePage() {
                   key={cat.slug}
                   type="button"
                   onClick={() => navigate(`/catalog?category=${cat.slug}`)}
-                  className="group relative flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-2xl border border-charcoal bg-[#070707] p-5 text-left shadow-editorial transition-all duration-300 hover:-translate-y-1 hover:border-silver/60 cursor-pointer"
+                  className="rozzor-squircle group relative flex aspect-[3/4] flex-col justify-end overflow-hidden border border-charcoal bg-[#070707] p-5 text-left shadow-editorial transition-all duration-300 hover:-translate-y-1 hover:border-silver/60 cursor-pointer"
                 >
                   <SafeImage
                     src={cat.imageUrl}
@@ -152,10 +155,10 @@ export function HomePage() {
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070707]/95 via-[#070707]/35 to-transparent" />
                   <div className="relative z-10 text-center">
-                    <span className="inline-block rounded-full border border-[#c0c0c0]/40 bg-[#0d0d0d]/70 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#e5e5e5]">
-                      0{idx + 1}
-                    </span>
-                    <h3 className="mt-2.5 font-sans text-sm font-bold uppercase tracking-[0.06em] text-[#f2f2f2]">
+                    <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d4d4d4]">
+                      0{idx + 1} · Menswear
+                    </p>
+                    <h3 className="mt-1.5 font-sans text-sm font-bold uppercase tracking-[0.06em] text-[#f2f2f2]">
                       {cat.name}
                     </h3>
                     <p className="mt-1 line-clamp-2 text-[11px] text-[#c0c0c0]">
@@ -169,30 +172,28 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 4. Stark Monochrome Split Statement Interlude (NEIGHBORHOOD style) */}
+      {/* 4. Monochrome Mill Statement Split */}
       <section className="relative my-14 overflow-hidden border-y border-charcoal bg-charcoal-dark" aria-label="Brand statement">
         <div className="mx-auto grid max-w-[1600px] lg:grid-cols-12">
           <div className="relative min-h-[380px] overflow-hidden bg-[#070707] lg:col-span-6 lg:min-h-[540px]">
             <SafeImage
               src={banners[1]?.imageUrl || banners[0]?.imageUrl || categories[0]?.imageUrl || ''}
-              alt="ROZZOR monochrome fashion craftsmanship"
-              className="h-full w-full object-cover grayscale contrast-110 transition-transform duration-700 hover:scale-[1.03]"
+              alt="ROZZOR monochrome shirting and tailoring"
+              className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070707]/35 via-transparent to-[#070707]/65" />
-            <div className="absolute left-6 top-6 flex flex-col gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-[#e5e5e5]/85">
-              <span>[01] Craft</span>
-              <span>[02] Precision</span>
-              <span>[03] Longevity</span>
+            <div className="absolute left-6 top-6 font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#e5e5e5]/85">
+              Combed Cotton · 310 GSM Twill · Boxy Cuts
             </div>
           </div>
 
           <div className="relative flex flex-col justify-between bg-charcoal-dark px-6 py-12 sm:px-10 lg:col-span-6 lg:px-14 lg:py-14">
             <div className="flex flex-wrap items-start justify-between gap-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-silver-dim">
-              <p className="max-w-[200px] leading-relaxed">
-                We weave garments for those who move with certainty.
+              <p className="max-w-[220px] leading-relaxed">
+                Cut cleanly in black, optic white, and slate grey.
               </p>
-              <p className="max-w-[200px] text-right leading-relaxed">
-                Built around presence, pure fiber, and lasting structure.
+              <p className="max-w-[220px] text-right leading-relaxed">
+                Built to hold collar shape and knee structure after heavy wear.
               </p>
             </div>
 
@@ -201,29 +202,29 @@ export function HomePage() {
                 className="font-sans font-black uppercase leading-[0.88] tracking-[-0.04em] text-platinum lg:-ml-28 lg:relative lg:z-20"
                 style={{ fontSize: 'clamp(2.8rem, 6vw, 5.2rem)' }}
               >
-                <span className="lg:mix-blend-difference lg:text-[#f2f2f2]">Built With</span>
-                <span className="block text-silver lg:text-[#c0c0c0]">Intent.</span>
+                <span className="lg:mix-blend-difference lg:text-[#f2f2f2]">Cut Straight.</span>
+                <span className="block text-silver lg:text-[#c0c0c0]">Worn Hard.</span>
               </h2>
 
-              <div className="h-32 w-32 shrink-0 overflow-hidden border border-charcoal-edge bg-[#0d0d0d] shadow-editorial sm:h-36 sm:w-36">
+              <div className="rozzor-squircle-md h-32 w-32 shrink-0 overflow-hidden border border-charcoal-edge bg-[#0d0d0d] shadow-editorial sm:h-36 sm:w-36">
                 <SafeImage
                   src={categories[1]?.imageUrl || banners[0]?.imageUrl || ''}
-                  alt="Detail textile weave"
-                  className="h-full w-full object-cover grayscale"
+                  alt="Pure cotton weave close-up"
+                  className="h-full w-full object-cover"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-charcoal pt-5">
               <p className="text-xs text-silver-muted">
-                Compare weaves, check sizes, or analyze fabric photos with ROZZOR AI.
+                Read how we mill our cloth and find our showroom on OpenStreetMap.
               </p>
               <button
                 type="button"
-                onClick={() => navigate('/rozzor-ai')}
-                className="rozzor-glass-btn inline-flex min-h-[40px] items-center gap-2 rounded-full px-5 text-xs font-semibold cursor-pointer"
+                onClick={() => navigate('/about')}
+                className="rozzor-glass-btn rozzor-squircle-sm inline-flex min-h-[40px] items-center gap-2 px-5 text-xs font-semibold cursor-pointer"
               >
-                <span>Open ROZZOR AI</span>
+                <span>About &amp; Map</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -231,11 +232,11 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. Floating Search Strip */}
+      {/* 5. Quick Search Strip */}
       <section className="mx-auto max-w-5xl px-4 pb-6 sm:px-6 lg:px-8" aria-label="Product search">
         <form
           onSubmit={handleSearch}
-          className="ambient-glass-panel flex flex-col gap-2.5 rounded-full p-2 shadow-editorial sm:flex-row sm:items-center"
+          className="ambient-glass-panel rozzor-squircle-md flex flex-col gap-2.5 p-2 shadow-editorial sm:flex-row sm:items-center"
         >
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-silver-muted" />
@@ -243,109 +244,164 @@ export function HomePage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search men's shirting, cotton fabrics, readymade garments, dress materials..."
+              placeholder="Search cotton poplin, heavyweight hoodies, utility cargos, kurtas..."
               className="h-11 w-full bg-transparent pl-11 pr-4 text-sm text-platinum placeholder:text-silver-dim focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="rozzor-glass-btn-solid inline-flex h-11 items-center justify-center rounded-full px-7 text-xs font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 cursor-pointer"
+            className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex h-11 items-center justify-center px-7 text-xs font-semibold uppercase tracking-[0.06em] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Search Catalogue
+            Search Catalog
           </button>
         </form>
       </section>
 
-      {/* 6. Bento Craftsmanship Grid — "Crafted for Style and Performance" (Watch Store style) */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16" aria-label="Craftsmanship highlights">
-        <EditorialReveal>
-          <div className="mb-10 text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
-              The ROZZOR Standard
-            </p>
-            <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-platinum sm:text-[40px]">
-              Crafted for Style and Performance
-            </h2>
-          </div>
+      {/* 6. Animated Menswear Tags & Label Craft Showcase */}
+      <EditorialReveal>
+        <MenswearTagsShowcase
+          onExploreCatalog={() => navigate('/catalog')}
+          onOpenContact={() => setContactModalOpen(true)}
+        />
+      </EditorialReveal>
 
-          <div className="grid gap-4 md:grid-cols-12">
-            {/* Row 1 */}
-            <div className="rozzor-glass-surface relative overflow-hidden rounded-2xl p-6 md:col-span-5">
-              <AmbientBackdrop variant="subtle" />
-              <div className="relative z-10 flex h-full flex-col justify-between gap-6">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-silver-dim">01 · Heritage</p>
-                  <h3 className="mt-1.5 text-lg font-semibold text-platinum">Crafted for Everyday Wear</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-silver-muted">
-                    Balanced drape, breathable long-staple cottons, and crisp tailoring silhouettes.
+      {/* 7. Interactive Monochrome Hoodie + Cargo Outfit Inspector */}
+      <section
+        className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10"
+        aria-label="Interactive ROZZOR outfit inspector"
+      >
+        <EditorialReveal>
+          <div className="grid items-center gap-8 lg:grid-cols-12">
+            <div className="space-y-5 lg:col-span-5">
+              <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver">
+                Signature Drop · Tap To Inspect
+              </p>
+              <h2 className="font-display text-3xl font-bold tracking-[0.03em] text-platinum sm:text-[40px]">
+                Touch Either Piece. Flip Light or Dark.
+              </h2>
+              <p className="text-sm leading-relaxed text-silver-muted">
+                Tap the hoodie or cargo pants on the model to check cloth weight, seam spec, and direct price. Switching between dark and light theme flips the outfit between Black Hoodie + White Cargo and Crisp White Hoodie + Black Cargo.
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="rozzor-glass-surface rozzor-squircle-sm p-4">
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-silver-dim">
+                    Dark Palette
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-platinum">
+                    Jet Black Hoodie + White Cargo
                   </p>
                 </div>
+                <div className="rozzor-glass-surface rozzor-squircle-sm p-4">
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-silver-dim">
+                    Light Palette
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-platinum">
+                    White Hoodie + Black Cargo
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={() => navigate('/catalog')}
-                  className="rozzor-glass-btn-solid inline-flex w-fit items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold cursor-pointer"
+                  onClick={() => navigate('/catalog?category=readymade-garments')}
+                  className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[42px] items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
                 >
-                  <span>More Details</span>
-                  <ArrowRight className="h-3 w-3" />
+                  <span>Shop Readymade Drops</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/account')}
+                  className="rozzor-glass-btn rozzor-squircle-sm inline-flex min-h-[42px] items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
+                >
+                  <span>Customer Login</span>
                 </button>
               </div>
             </div>
 
-            <div className="rozzor-glass-surface rounded-2xl p-6 md:col-span-4">
-              <div className="rozzor-glass-btn inline-flex h-10 w-10 items-center justify-center rounded-xl text-silver">
-                <Layers className="h-4 w-4" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-platinum">Pure Textile Materials</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-silver-muted">
-                Confirmed categories only: menswear fabrics, cotton bolts, readymade garments, and unstitched dress sets.
-              </p>
-            </div>
-
-            <div className="rozzor-glass-surface rounded-2xl p-6 md:col-span-3">
-              <div className="rozzor-glass-btn inline-flex h-10 w-10 items-center justify-center rounded-xl text-silver">
-                <Scissors className="h-4 w-4" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-platinum">Precision Finishing</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-silver-muted">
-                Clean specifications and honest stock tracking across every SKU.
-              </p>
-            </div>
-
-            {/* Row 2 */}
-            <div className="rozzor-glass-surface rounded-2xl p-6 md:col-span-4">
-              <div className="rozzor-glass-btn inline-flex h-10 w-10 items-center justify-center rounded-xl text-silver">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-platinum">Honest Offer Governance</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-silver-muted">
-                Discount badges and ticker messages appear only after explicit CEO approval and activation.
-              </p>
-            </div>
-
-            <div className="rozzor-glass-surface rounded-2xl p-6 md:col-span-4">
-              <div className="rozzor-glass-btn inline-flex h-10 w-10 items-center justify-center rounded-xl text-silver">
-                <Store className="h-4 w-4" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-platinum">ROZZOR AI Styling Concierge</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-silver-muted">
-                Upload fabric photos, compare cotton weaves, and inspect garment care specs with our dedicated AI.
-              </p>
-            </div>
-
-            <div className="rozzor-glass-surface rounded-2xl p-6 md:col-span-4">
-              <div className="rozzor-glass-btn inline-flex h-10 w-10 items-center justify-center rounded-xl text-silver">
-                <Lock className="h-4 w-4" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-platinum">Dedicated Account Portals</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-silver-muted">
-                Protected customer order tracking alongside role-scoped team operations.
-              </p>
+            <div className="lg:col-span-7">
+              <InteractiveOutfitFigure compact />
             </div>
           </div>
         </EditorialReveal>
       </section>
 
-      {/* 7. Curated Visual Expressions Strip */}
+      {/* 8. Dedicated Pages Directory Strip (About & OpenMaps, Sizing FAQ, ROZZOR AI) */}
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10" aria-label="Showroom, sizing FAQ, and AI desk">
+        <EditorialReveal>
+          <div className="grid gap-4 md:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => navigate('/about')}
+              className="rozzor-glass-surface rozzor-squircle group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:border-silver/50 cursor-pointer"
+            >
+              <div>
+                <div className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver">
+                  <Compass className="h-4 w-4" />
+                </div>
+                <h3 className="mt-4 font-display text-2xl font-semibold text-platinum">
+                  About Us &amp; OpenMaps
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-silver-muted">
+                  Read how our Tirunelveli mill weaves cotton bolts, see showroom hours, and open OpenStreetMap directions straight to our door.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-platinum">
+                <span>Open About Page</span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/faq')}
+              className="rozzor-glass-surface rozzor-squircle group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:border-silver/50 cursor-pointer"
+            >
+              <div>
+                <div className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver">
+                  <HelpCircle className="h-4 w-4" />
+                </div>
+                <h3 className="mt-4 font-display text-2xl font-semibold text-platinum">
+                  Sizing, GSM &amp; Wash FAQ
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-silver-muted">
+                  Check chest/waist measurement tables, cloth meterage math for tailored shirts, and 30°C cold wash instructions.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-platinum">
+                <span>Read Full FAQ</span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/rozzor-ai')}
+              className="rozzor-glass-surface rozzor-squircle group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:border-silver/50 cursor-pointer"
+            >
+              <div>
+                <div className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <h3 className="mt-4 font-display text-2xl font-semibold text-platinum">
+                  ROZZOR AI Cloth &amp; OCR Desk
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-silver-muted">
+                  Upload swatch photos, garment labels, or supplier PDF invoices via the Plus button to compare weaves and verify stock.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-platinum">
+                <span>Launch ROZZOR AI</span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+          </div>
+        </EditorialReveal>
+      </section>
+
+      {/* 9. Fabrics & Tailored Cuts Strip */}
       <div className="relative overflow-hidden">
         <AmbientBackdrop variant="subtle" />
         <div className="relative z-10">
@@ -359,14 +415,14 @@ export function HomePage() {
         </div>
       </div>
 
-      {/* 8. Spotlight Collection Carousel */}
+      {/* 10. Spotlight Collection Carousel */}
       {featuredCollection && (
         <section className="relative my-8 overflow-hidden border-y border-charcoal bg-jet-deep py-16 text-platinum sm:py-20">
           <AmbientBackdrop variant="navy" />
           <div className="relative z-10">
             <EditorialReveal>
               <ProductCarousel
-                eyebrow="Editorial Spotlight"
+                eyebrow="Featured Cuts"
                 title={featuredCollection.title}
                 subtitle={featuredCollection.subtitle}
                 products={getCollectionProducts(featuredCollection.slug, featuredCollection.productIds)}
@@ -385,13 +441,13 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 9. Remaining Collections */}
+      {/* 11. Remaining Collections */}
       {secondaryCollections.length > 0 && (
         <div className="space-y-14 py-12">
           {secondaryCollections.map((collection, idx) => (
             <EditorialReveal key={collection.id} delayMs={idx * 40}>
               <ProductCarousel
-                eyebrow={idx === 0 ? 'Just Landed' : 'Most Explored'}
+                eyebrow={idx === 0 ? 'Just Landed' : 'Most Ordered'}
                 title={collection.title}
                 subtitle={collection.subtitle}
                 products={getCollectionProducts(collection.slug, collection.productIds)}

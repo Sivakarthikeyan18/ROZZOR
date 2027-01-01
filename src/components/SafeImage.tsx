@@ -30,7 +30,7 @@ export function SafeImage({ src, alt, className = '' }: SafeImageProps) {
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={className}
+      className={`contrast-[1.12] saturate-[0.94] brightness-[0.99] ${className}`}
     />
   );
 }

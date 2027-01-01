@@ -26,13 +26,12 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
 
   return (
     <article
-      className={`group flex h-full flex-col overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1 ${
+      className={`rozzor-squircle group flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 ${
         isDark
           ? 'rozzor-glass-surface shadow-editorial hover:shadow-editorial-hover'
           : 'editorial-card-surface hover:border-silver/50'
       } ${compact ? 'w-[276px] shrink-0 snap-start sm:w-[298px]' : 'w-full'}`}
     >
-      {/* Prominent 4:3 editorial photography with hover crossfade + subtle zoom */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-charcoal">
         <button
           type="button"
@@ -56,7 +55,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
         </button>
 
         {discount && (
-          <span className="absolute left-3 top-3 rounded-lg bg-silver px-2.5 py-1 text-[11px] font-semibold tracking-wide text-jet shadow-sm">
+          <span className="rozzor-garment-tag rozzor-squircle-xs absolute left-3 top-3 px-2.5 py-1 font-mono-tabular text-[10px] font-bold">
             {discount.discountPercent}% OFF
           </span>
         )}
@@ -65,7 +64,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
           <button
             type="button"
             onClick={() => toggleWishlist(product.id)}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full shadow-sm transition-all duration-200 hover:scale-105 cursor-pointer ${
+            className={`rozzor-squircle-xs inline-flex h-9 w-9 items-center justify-center shadow-sm transition-all duration-200 hover:scale-105 cursor-pointer ${
               saved
                 ? 'rozzor-glass-btn-solid opacity-100'
                 : 'rozzor-glass-btn opacity-100 lg:opacity-90 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100'
@@ -80,7 +79,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
           <button
             type="button"
             onClick={() => openQuickView(product)}
-            className="rozzor-glass-btn inline-flex h-9 w-9 items-center justify-center rounded-full shadow-sm transition-all duration-200 hover:scale-105 lg:translate-y-1 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:group-focus-within:translate-y-0 lg:group-focus-within:opacity-100 cursor-pointer"
+            className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-9 w-9 items-center justify-center shadow-sm transition-all duration-200 hover:scale-105 lg:translate-y-1 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:group-focus-within:translate-y-0 lg:group-focus-within:opacity-100 cursor-pointer"
             aria-label={`Quick view ${product.name}`}
           >
             <Eye className="h-4 w-4" strokeWidth={1.75} />
@@ -89,10 +88,10 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
       </div>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <p className="truncate text-xs text-silver">
-          <span className="font-medium">{CATEGORY_LABELS[product.categorySlug]}</span>
-          <span aria-hidden="true" className="text-silver-dim"> · </span>
-          <span className="text-silver-muted">{product.subcategory}</span>
+        <p className="truncate text-[11px] text-silver-muted">
+          <span className="font-medium text-silver">{CATEGORY_LABELS[product.categorySlug] ?? product.categorySlug}</span>
+          <span aria-hidden="true"> · </span>
+          <span>{product.subcategory}</span>
         </p>
 
         <button
@@ -116,11 +115,11 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
               )}
             </div>
             <span className="text-xs font-medium text-silver-soft">
-              {!inStock ? 'Out of stock' : lowStock ? `Low (${product.stockQuantity})` : 'In stock'}
+              {!inStock ? 'Out of stock' : lowStock ? `${product.stockQuantity} left` : 'In stock'}
             </span>
           </div>
           <p className="mt-0.5 text-[11px] text-silver-muted">
-            {product.unitLabel}
+            {product.unitLabel} · {product.sku}
           </p>
 
           <div className="mt-4 flex items-center gap-2">
@@ -128,7 +127,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
               type="button"
               disabled={!inStock}
               onClick={() => addToCart(product.id, product.variants[0]?.id, 1)}
-              className="rozzor-glass-btn-solid inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap cursor-pointer"
+              className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap cursor-pointer"
             >
               <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>Add to Cart</span>
@@ -136,7 +135,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
             <button
               type="button"
               onClick={() => openQuickView(product)}
-              className="rozzor-glass-btn min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
+              className="rozzor-glass-btn rozzor-squircle-sm min-h-[40px] px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
             >
               Quick View
             </button>

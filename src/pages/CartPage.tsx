@@ -156,7 +156,7 @@ export function CartPage() {
         <div className="editorial-card-surface mt-4 rounded-3xl p-14 text-center">
           <h2 className="font-display text-2xl font-semibold text-platinum">Your cart is empty</h2>
           <p className="mt-2 text-sm text-silver-muted">
-            Explore ROZZOR’s fabrics, menswear, readymade garments, and dress materials to add items.
+            Explore ROZZOR’s tailored menswear fabrics, ready shirts &amp; kurtas, and suiting sets to add items.
           </p>
           <button
             type="button"

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { rozzorApi } from '../services/api.ts';
 import type { PortalRole, StaffPermission } from '../shared/types.ts';
+import { RozzorBrandLockup } from '../components/RozzorBrandMark.tsx';
 
 export function PortalAccessPage() {
-  const { setSession, navigate, showToast } = useRozzor();
+  const { setSession, navigate, showToast, theme, toggleTheme } = useRozzor();
 
   const [ceoSetupRequired, setCeoSetupRequired] = useState(false);
   const [previewAuthAllowed, setPreviewAuthAllowed] = useState(false);
@@ -13,6 +14,7 @@ export function PortalAccessPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [ceoName, setCeoName] = useState('');
   const [ceoEmail, setCeoEmail] = useState('');
   const [ceoPassword, setCeoPassword] = useState('');
@@ -91,16 +93,29 @@ export function PortalAccessPage() {
   };
 
   return (
-    <main className="min-h-screen bg-jet px-4 py-10 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-jet px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-silver-muted hover:text-platinum cursor-pointer"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Storefront</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <RozzorBrandLockup compact showSubline={false} onClick={() => navigate('/')} />
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-silver-muted hover:text-platinum cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Storefront</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rozzor-glass-btn inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            <span>{theme === 'dark' ? 'Light Theme' : 'Dark Theme'}</span>
+          </button>
+        </div>
 
         <div className="mt-6 grid gap-8 lg:grid-cols-12">
           {/* Standard Login / First-run CEO setup */}
@@ -160,26 +175,36 @@ export function PortalAccessPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
+                    className="mt-1 h-11 w-full rounded-xl border border-charcoal-light bg-jet px-3.5 text-sm text-platinum focus:border-silver focus:outline-none"
                   />
                 </div>
                 <div>
                   <label htmlFor="portal-pass" className="block text-xs font-medium text-silver-light">
                     Password
                   </label>
-                  <input
-                    id="portal-pass"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-sm text-platinum focus:border-silver focus:outline-none"
-                  />
+                  <div className="relative mt-1">
+                    <input
+                      id="portal-pass"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-charcoal-light bg-jet pl-3.5 pr-11 text-sm text-platinum focus:border-silver focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-silver-muted hover:text-platinum cursor-pointer"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rozzor-glass-btn-solid w-full rounded-lg px-5 py-3 text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                  className="rozzor-glass-btn-solid w-full rounded-xl px-5 py-3 text-sm font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? 'Verifying...' : 'Sign In'}
                 </button>

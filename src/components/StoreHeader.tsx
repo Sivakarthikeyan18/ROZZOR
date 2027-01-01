@@ -1,9 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Menu, Moon, Phone, Sun, X } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
+import { RozzorBrandLockup } from './RozzorBrandMark.tsx';
 
 export function StoreHeader() {
-  const { navigate, pathname, cartCount, setCartDrawerOpen, user, signOut, categories, theme, toggleTheme } = useRozzor();
+  const {
+    navigate,
+    pathname,
+    cartCount,
+    setCartDrawerOpen,
+    setContactModalOpen,
+    user,
+    signOut,
+    categories,
+    theme,
+    toggleTheme,
+  } = useRozzor();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [cartBump, setCartBump] = useState(false);
@@ -38,8 +50,9 @@ export function StoreHeader() {
   const navItems = [
     { label: 'Home', href: '/' },
     { label: 'Collections', href: '/catalog' },
+    { label: 'About', href: '/about' },
+    { label: 'FAQ', href: '/faq' },
     { label: 'ROZZOR AI', href: '/rozzor-ai' },
-    { label: 'Wishlist', href: '/wishlist' },
     { label: 'Orders', href: '/orders' },
     { label: 'Account', href: '/account' },
     {
@@ -62,29 +75,23 @@ export function StoreHeader() {
             : 'border-b border-charcoal/70 bg-jet/95 backdrop-blur-sm'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-10">
-          <button
-            type="button"
-            onClick={() => handleNav('/')}
-            className="font-display text-[26px] font-bold tracking-[0.06em] text-platinum transition-opacity hover:opacity-85 whitespace-nowrap shrink-0 cursor-pointer"
-            aria-label="ROZZOR Home"
-          >
-            <span className="rozzor-silver-text">ROZZOR</span>
-            <span className="text-silver">.</span>
-          </button>
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+          <RozzorBrandLockup onClick={() => handleNav('/')} />
 
-          <nav className="hidden lg:flex items-center gap-5 xl:gap-8" aria-label="Primary navigation">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-6" aria-label="Primary navigation">
             {navItems.map((item) => {
               const isActive =
                 item.href === '/'
                   ? pathname === '/'
-                  : pathname.startsWith(item.href);
+                  : item.href.startsWith('/#')
+                    ? false
+                    : pathname.startsWith(item.href);
               return (
                 <button
                   key={item.href}
                   type="button"
                   onClick={() => handleNav(item.href)}
-                  className={`group relative py-1 text-[13px] font-medium tracking-[0.02em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`group relative py-1 text-[12.5px] font-medium tracking-[0.02em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive ? 'text-platinum' : 'text-silver-muted hover:text-platinum'
                   }`}
                 >
@@ -98,6 +105,17 @@ export function StoreHeader() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setContactModalOpen(true)}
+              className="group relative py-1 text-[13px] font-medium tracking-[0.02em] text-silver-muted transition-colors hover:text-platinum whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Contact</span>
+              <span
+                className="absolute inset-x-0 -bottom-0.5 h-[1.5px] origin-left scale-x-0 bg-silver transition-transform duration-200 group-hover:scale-x-100"
+                aria-hidden="true"
+              />
+            </button>
           </nav>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
@@ -145,10 +163,10 @@ export function StoreHeader() {
         </div>
       </header>
 
-      {/* Slide-in Mobile Navigation Drawer */}
+      {/* Slide-in Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end md:hidden"
+          className="fixed inset-0 z-50 flex justify-end lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
@@ -162,14 +180,11 @@ export function StoreHeader() {
 
           <aside className="rozzor-drawer-in relative z-10 flex h-full w-full max-w-xs flex-col border-l border-charcoal bg-jet shadow-2xl">
             <div className="flex items-center justify-between border-b border-charcoal px-5 py-4">
-              <span className="font-display text-xl font-bold tracking-[0.06em] text-platinum">
-                <span className="rozzor-silver-text">ROZZOR</span>
-                <span className="text-silver">.</span>
-              </span>
+              <RozzorBrandLockup compact showSubline={false} />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] text-silver-light hover:bg-charcoal cursor-pointer"
+                className="rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver-light hover:bg-charcoal cursor-pointer"
                 aria-label="Close navigation menu"
               >
                 <X className="h-5 w-5" />
@@ -189,7 +204,7 @@ export function StoreHeader() {
                       key={item.href}
                       type="button"
                       onClick={() => handleNav(item.href)}
-                      className={`flex min-h-[44px] items-center justify-between rounded-[2px] px-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                      className={`rozzor-squircle-sm flex min-h-[44px] items-center justify-between px-3 text-left text-sm font-medium transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-silver text-jet'
                           : 'text-silver-light hover:bg-charcoal'
@@ -200,6 +215,32 @@ export function StoreHeader() {
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => handleNav('/wishlist')}
+                  className={`rozzor-squircle-sm flex min-h-[44px] items-center justify-between px-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                    pathname.startsWith('/wishlist')
+                      ? 'bg-silver text-jet'
+                      : 'text-silver-light hover:bg-charcoal'
+                  }`}
+                >
+                  <span>Wishlist</span>
+                  <ChevronRight className="h-4 w-4 opacity-60" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setContactModalOpen(true);
+                  }}
+                  className="rozzor-squircle-sm flex min-h-[44px] items-center justify-between px-3 text-left text-sm font-medium text-silver-light hover:bg-charcoal cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Phone className="h-3.5 w-3.5 text-silver" />
+                    <span>Contact Desk</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 opacity-60" />
+                </button>
               </div>
 
               {categories.length > 0 && (

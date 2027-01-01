@@ -85,7 +85,7 @@ const SCOPE_COPY: Record<
     title: 'ROZZOR Assistant',
     subtitle: 'Styling, fabric weaves & photo lookup',
     welcome:
-      'Welcome to ROZZOR. Ask about cotton weaves, garment sizing, or dress materials — or tap + to attach a fabric photo, care tag, or style reference.',
+      'Welcome to ROZZOR Menswear. Ask about combed cotton shirting, collar & chest sizing, or tailored suiting sets — or tap + to attach a fabric photo, garment tag, or style reference.',
     prompts: [
       'Recommend breathable cotton fabrics',
       'Which menswear suits formal events?',

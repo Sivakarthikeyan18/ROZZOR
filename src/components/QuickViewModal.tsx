@@ -60,7 +60,7 @@ export function QuickViewModal() {
         aria-label="Close quick view"
       />
 
-      <div className="rozzor-modal-in rozzor-glass-surface relative z-10 grid max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl shadow-[0_32px_80px_-24px_rgba(0,0,0,0.9)] md:grid-cols-12">
+      <div className="rozzor-modal-in rozzor-glass-surface rozzor-squircle relative z-10 grid max-h-[90vh] w-full max-w-4xl overflow-y-auto shadow-[0_32px_80px_-24px_rgba(0,0,0,0.9)] md:grid-cols-12">
         <button
           type="button"
           onClick={closeQuickView}
@@ -72,14 +72,14 @@ export function QuickViewModal() {
 
         {/* Image side */}
         <div className="space-y-3 bg-jet p-5 md:col-span-6">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-charcoal bg-charcoal-dark">
+          <div className="rozzor-squircle-md relative aspect-[4/3] overflow-hidden border border-charcoal bg-charcoal-dark">
             <SafeImage
               src={quickViewProduct.images[selectedImage] ?? quickViewProduct.images[0] ?? ''}
               alt={quickViewProduct.name}
               className="h-full w-full object-cover"
             />
             {discount && (
-              <span className="absolute left-3 top-3 rounded-lg bg-silver px-3 py-1 text-xs font-semibold text-jet shadow-sm">
+              <span className="rozzor-squircle-xs absolute left-3 top-3 bg-silver px-3 py-1 text-xs font-semibold text-jet shadow-sm">
                 {discount.promotion.badgeText}
               </span>
             )}
@@ -139,7 +139,7 @@ export function QuickViewModal() {
                       key={v.id}
                       type="button"
                       onClick={() => setSelectedVariantId(v.id)}
-                      className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      className={`rozzor-squircle-xs inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium cursor-pointer ${
                         active ? 'rozzor-glass-btn-solid' : 'rozzor-glass-btn'
                       }`}
                     >
@@ -159,7 +159,7 @@ export function QuickViewModal() {
             <span className="text-xs text-silver-muted tabular-nums">
               {availableStock > 0 ? `${availableStock} available` : 'Out of stock'}
             </span>
-            <div className="inline-flex items-center rounded-lg border border-charcoal-light bg-jet">
+            <div className="rozzor-squircle-xs inline-flex items-center border border-charcoal-light bg-jet">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -189,7 +189,7 @@ export function QuickViewModal() {
                 closeQuickView();
                 setCartDrawerOpen(true);
               }}
-              className="rozzor-glass-btn-solid inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold disabled:opacity-45 cursor-pointer"
+              className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex flex-1 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:opacity-45 cursor-pointer"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Add to Cart</span>
@@ -197,7 +197,7 @@ export function QuickViewModal() {
             <button
               type="button"
               onClick={() => toggleWishlist(quickViewProduct.id)}
-              className="rozzor-glass-btn inline-flex items-center justify-center rounded-xl px-4 py-3 cursor-pointer"
+              className="rozzor-glass-btn rozzor-squircle-sm inline-flex items-center justify-center px-4 py-3 cursor-pointer"
               aria-label="Toggle wishlist"
             >
               <Heart className={`h-4 w-4 ${saved ? 'fill-silver text-silver' : ''}`} />
