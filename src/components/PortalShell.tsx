@@ -5,6 +5,7 @@ import { ROLE_LABELS } from '../shared/types.ts';
 import type { AiPortalScope } from '../shared/aiTypes.ts';
 import { RozzorAssistantDrawer } from './RozzorAssistant.tsx';
 import { RozzorBrandLockup } from './RozzorBrandMark.tsx';
+import { NotificationBell } from './NotificationBell.tsx';
 
 export interface PortalNavItem {
   id: string;
@@ -167,6 +168,7 @@ export function PortalShell({
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
               <span className="hidden sm:inline">ROZZOR AI</span>
             </button>
+            {(user?.role === 'manager' || user?.role === 'ceo') && <NotificationBell />}
             <button
               type="button"
               onClick={toggleTheme}

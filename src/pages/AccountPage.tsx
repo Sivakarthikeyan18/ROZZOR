@@ -9,18 +9,29 @@ import {
   EyeOff,
   Lock,
   Mail,
+  MapPin,
+  MessageSquare,
   Moon,
   Phone,
+  Plus,
   ShieldCheck,
   Sun,
+  Trash2,
   User,
 } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { getAuthToken, rozzorApi } from '../services/api.ts';
-import { ROLE_LABELS, type AuthProvider } from '../shared/types.ts';
+import {
+  ROLE_LABELS,
+  type AuthProvider,
+  type CustomerAddress,
+  type SupportTicket,
+  type SupportTicketCategory,
+} from '../shared/types.ts';
 import { AmbientBackdrop } from '../components/AmbientBackdrop.tsx';
 import { RozzorBrandLockup } from '../components/RozzorBrandMark.tsx';
 import { InteractiveOutfitFigure } from '../components/InteractiveOutfitFigure.tsx';
+import { isDevEnvironment } from '../lib/env.ts';
 
 const REMEMBERED_EMAIL_KEY = 'rozzor_remembered_email';
 
@@ -108,6 +119,39 @@ export function AccountPage() {
   const [previewOtp, setPreviewOtp] = useState<string | null>(null);
   const [emailVerifiedLocal, setEmailVerifiedLocal] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Saved addresses CRUD
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [addrForm, setAddrForm] = useState({
+    label: 'Home',
+    recipientName: '',
+    phone: '',
+    addressLine: '',
+    city: '',
+    state: '',
+    pincode: '',
+    isDefault: false,
+  });
+  const [addrBusy, setAddrBusy] = useState(false);
+
+  // Support tickets
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [ticketForm, setTicketForm] = useState({
+    category: 'order' as SupportTicketCategory,
+    orderNumber: '',
+    subject: '',
+    message: '',
+  });
+  const [ticketBusy, setTicketBusy] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const stopPolling = () => {
     if (pollTimerRef.current !== null) {
@@ -169,8 +213,87 @@ export function AccountPage() {
       setFullName(user.fullName);
       setPhone(user.phone);
       setAddress(user.address);
+      setAddrForm((prev) => ({
+        ...prev,
+        recipientName: prev.recipientName || user.fullName,
+        phone: prev.phone || user.phone,
+      }));
+      rozzorApi
+        .getAddresses()
+        .then((res) => setAddresses(res.addresses))
+        .catch(() => {});
+      rozzorApi
+        .getMyTickets()
+        .then((res) => setTickets(res.tickets))
+        .catch(() => {});
     }
   }, [user]);
+
+  const handleAddAddress = async (e: FormEvent) => {
+    e.preventDefault();
+    if (addrBusy) return;
+    setAddrBusy(true);
+    try {
+      const res = await rozzorApi.createAddress(addrForm);
+      setAddresses((prev) => [res.address, ...prev.map((a) => (res.address.isDefault ? { ...a, isDefault: false } : a))]);
+      setAddrForm({
+        label: 'Home',
+        recipientName: user?.fullName ?? '',
+        phone: user?.phone ?? '',
+        addressLine: '',
+        city: '',
+        state: '',
+        pincode: '',
+        isDefault: false,
+      });
+      showToast('Delivery address saved.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save address.', 'error');
+    } finally {
+      setAddrBusy(false);
+    }
+  };
+
+  const handleDeleteAddress = async (id: string) => {
+    try {
+      await rozzorApi.deleteAddress(id);
+      setAddresses((prev) => prev.filter((a) => a.id !== id));
+      showToast('Address removed.', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not remove address.', 'error');
+    }
+  };
+
+  const handleSetDefaultAddress = async (id: string) => {
+    try {
+      await rozzorApi.updateAddress(id, { isDefault: true });
+      setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
+      showToast('Default delivery address updated.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update default address.', 'error');
+    }
+  };
+
+  const handleCreateTicket = async (e: FormEvent) => {
+    e.preventDefault();
+    if (ticketBusy || !ticketForm.subject.trim() || !ticketForm.message.trim()) return;
+    setTicketBusy(true);
+    try {
+      const res = await rozzorApi.createSupportTicket({
+        category: ticketForm.category,
+        orderNumber: ticketForm.orderNumber.trim() || undefined,
+        subject: ticketForm.subject.trim(),
+        message: ticketForm.message.trim(),
+      });
+      setTickets((prev) => [res.ticket, ...prev]);
+      setTicketForm({ category: 'order', orderNumber: '', subject: '', message: '' });
+      showToast(`Support ticket ${res.ticket.ticketNumber} created.`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not create ticket.', 'error');
+    } finally {
+      setTicketBusy(false);
+    }
+  };
 
   const handleOAuthConnect = async (providerId: SocialProviderId) => {
     setError(null);
@@ -230,8 +353,14 @@ export function AccountPage() {
         fullName: targetName?.trim() || undefined,
       });
       setOtpSent(true);
+      setResendCooldown(60);
       setPreviewOtp(res.previewCode ?? null);
-      showToast(`Verification code sent to ${res.email}.`, 'success');
+      showToast(
+        res.transport === 'resend_api'
+          ? `6-digit code emailed to ${res.email}. Check your inbox & spam folder.`
+          : `Verification code sent to ${res.email}.`,
+        'success'
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send verification code.');
     } finally {
@@ -375,8 +504,8 @@ export function AccountPage() {
                   </h1>
                   <p className="mt-1 text-sm text-silver-muted">
                     {mode === 'login'
-                      ? 'Continue directly with Google, Apple, Microsoft, GitHub, or email.'
-                      : 'Register with verified email or federated OAuth for tracked dispatch.'}
+                      ? 'Continue directly with Google, GitHub, or email.'
+                      : 'Register with verified email or Google / GitHub OAuth for tracked dispatch.'}
                   </p>
 
                   {/* Real External OAuth Redirect Buttons */}
@@ -536,11 +665,17 @@ export function AccountPage() {
                         {mode === 'register' && !emailVerifiedLocal && (
                           <button
                             type="button"
-                            disabled={otpBusy || !email.trim()}
+                            disabled={otpBusy || !email.trim() || resendCooldown > 0}
                             onClick={() => void handleRequestOtp(email, fullName)}
                             className="rozzor-glass-btn rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap disabled:opacity-50 cursor-pointer"
                           >
-                            {otpBusy ? 'Sending...' : otpSent ? 'Resend' : 'Send Code'}
+                            {otpBusy
+                              ? 'Sending...'
+                              : resendCooldown > 0
+                              ? `Resend (${resendCooldown}s)`
+                              : otpSent
+                              ? 'Resend'
+                              : 'Send Code'}
                           </button>
                         )}
                       </div>
@@ -698,14 +833,16 @@ export function AccountPage() {
                     <span>Continue browsing without login</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => navigate('/portal-access')}
-                    className="inline-flex items-center gap-1.5 font-medium text-silver hover:text-platinum cursor-pointer"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Team Portal Sign In</span>
-                  </button>
+                  {isDevEnvironment() && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/portal-access')}
+                      className="inline-flex items-center gap-1.5 font-medium text-silver hover:text-platinum cursor-pointer"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>Team Portal Sign In (Dev)</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -914,6 +1051,248 @@ export function AccountPage() {
             </div>
           </div>
         </div>
+
+        {/* Saved Delivery Addresses */}
+        <section className="mt-8 grid gap-8 md:grid-cols-12">
+          <div className="editorial-card-surface rounded-3xl p-6 sm:p-7 md:col-span-7">
+            <div className="mb-4 flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-silver" />
+              <h2 className="font-display text-xl font-semibold text-platinum">Saved Addresses</h2>
+            </div>
+
+            {addresses.length === 0 ? (
+              <p className="text-xs text-silver-muted">No saved delivery addresses yet. Add one for faster checkout.</p>
+            ) : (
+              <ul className="space-y-3">
+                {addresses.map((addr) => (
+                  <li
+                    key={addr.id}
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-charcoal-light bg-jet p-4 text-xs"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-platinum">{addr.label}</span>
+                        {addr.isDefault && (
+                          <span className="rounded-full bg-silver px-2 py-0.5 text-[10px] font-bold text-jet">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-silver-light">
+                        {addr.recipientName} · {addr.phone}
+                      </p>
+                      <p className="text-silver-muted">
+                        {addr.addressLine}, {addr.city}, {addr.state} - {addr.pincode}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {!addr.isDefault && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSetDefaultAddress(addr.id)}
+                          className="rozzor-glass-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Set Default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteAddress(addr.id)}
+                        className="rounded-lg p-1.5 text-silver-muted hover:bg-charcoal hover:text-platinum cursor-pointer"
+                        aria-label="Delete address"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleAddAddress}
+            className="editorial-card-surface space-y-3 rounded-3xl p-6 md:col-span-5"
+          >
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-platinum">
+              <Plus className="h-4 w-4 text-silver" />
+              <span>Add Delivery Address</span>
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                required
+                placeholder="Label (Home / Office)"
+                value={addrForm.label}
+                onChange={(e) => setAddrForm((p) => ({ ...p, label: e.target.value }))}
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-3 text-xs text-platinum focus:border-silver focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Recipient name"
+                value={addrForm.recipientName}
+                onChange={(e) => setAddrForm((p) => ({ ...p, recipientName: e.target.value }))}
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-3 text-xs text-platinum focus:border-silver focus:outline-none"
+              />
+            </div>
+            <input
+              type="tel"
+              required
+              placeholder="Phone number"
+              value={addrForm.phone}
+              onChange={(e) => setAddrForm((p) => ({ ...p, phone: e.target.value }))}
+              className="h-9 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-xs text-platinum focus:border-silver focus:outline-none"
+            />
+            <textarea
+              required
+              rows={2}
+              placeholder="Street address, landmark"
+              value={addrForm.addressLine}
+              onChange={(e) => setAddrForm((p) => ({ ...p, addressLine: e.target.value }))}
+              className="w-full rounded-lg border border-charcoal-light bg-jet px-3 py-2 text-xs text-platinum focus:border-silver focus:outline-none"
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                required
+                placeholder="City"
+                value={addrForm.city}
+                onChange={(e) => setAddrForm((p) => ({ ...p, city: e.target.value }))}
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-2.5 text-xs text-platinum focus:border-silver focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                placeholder="State"
+                value={addrForm.state}
+                onChange={(e) => setAddrForm((p) => ({ ...p, state: e.target.value }))}
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-2.5 text-xs text-platinum focus:border-silver focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Pincode"
+                value={addrForm.pincode}
+                onChange={(e) => setAddrForm((p) => ({ ...p, pincode: e.target.value }))}
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-2.5 font-mono-tabular text-xs text-platinum focus:border-silver focus:outline-none"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-silver-light cursor-pointer">
+              <input
+                type="checkbox"
+                checked={addrForm.isDefault}
+                onChange={(e) => setAddrForm((p) => ({ ...p, isDefault: e.target.checked }))}
+                className="accent-silver"
+              />
+              <span>Set as default shipping address</span>
+            </label>
+            <button
+              type="submit"
+              disabled={addrBusy}
+              className="rozzor-glass-btn-solid w-full rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {addrBusy ? 'Saving...' : 'Save Address'}
+            </button>
+          </form>
+        </section>
+
+        {/* Customer Support Tickets */}
+        <section className="mt-8 grid gap-8 md:grid-cols-12">
+          <form
+            onSubmit={handleCreateTicket}
+            className="editorial-card-surface space-y-3 rounded-3xl p-6 md:col-span-5"
+          >
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-platinum">
+              <MessageSquare className="h-4 w-4 text-silver" />
+              <span>Raise Support Ticket</span>
+            </h2>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={ticketForm.category}
+                onChange={(e) =>
+                  setTicketForm((p) => ({ ...p, category: e.target.value as SupportTicketCategory }))
+                }
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-2.5 text-xs text-platinum focus:border-silver focus:outline-none"
+              >
+                <option value="order">Order</option>
+                <option value="payment">Payment</option>
+                <option value="delivery">Delivery</option>
+                <option value="return">Return</option>
+                <option value="product">Product</option>
+                <option value="general">General</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Order # (optional)"
+                value={ticketForm.orderNumber}
+                onChange={(e) => setTicketForm((p) => ({ ...p, orderNumber: e.target.value }))}
+                className="h-9 rounded-lg border border-charcoal-light bg-jet px-3 font-mono-tabular text-xs text-platinum focus:border-silver focus:outline-none"
+              />
+            </div>
+            <input
+              type="text"
+              required
+              placeholder="Subject"
+              value={ticketForm.subject}
+              onChange={(e) => setTicketForm((p) => ({ ...p, subject: e.target.value }))}
+              className="h-9 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-xs text-platinum focus:border-silver focus:outline-none"
+            />
+            <textarea
+              required
+              rows={3}
+              placeholder="Describe how we can help..."
+              value={ticketForm.message}
+              onChange={(e) => setTicketForm((p) => ({ ...p, message: e.target.value }))}
+              className="w-full rounded-lg border border-charcoal-light bg-jet px-3 py-2 text-xs text-platinum focus:border-silver focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={ticketBusy}
+              className="rozzor-glass-btn-solid w-full rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {ticketBusy ? 'Submitting...' : 'Submit Support Ticket'}
+            </button>
+          </form>
+
+          <div className="editorial-card-surface rounded-3xl p-6 md:col-span-7">
+            <h3 className="mb-4 text-sm font-semibold text-platinum">Your Support Tickets</h3>
+            {tickets.length === 0 ? (
+              <p className="text-xs text-silver-muted">No support tickets opened yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {tickets.map((t) => (
+                  <li
+                    key={t.id}
+                    className="space-y-2 rounded-2xl border border-charcoal-light bg-jet p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono-tabular font-semibold text-platinum">
+                        {t.ticketNumber} · {t.subject}
+                      </span>
+                      <span className="rounded-full border border-silver/40 bg-charcoal px-2 py-0.5 text-[10px] font-semibold uppercase text-platinum">
+                        {t.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <p className="text-silver-muted">{t.message}</p>
+                    {t.replies.length > 0 && (
+                      <div className="space-y-1.5 border-t border-charcoal pt-2">
+                        {t.replies.map((r) => (
+                          <div key={r.id} className="rounded-lg bg-charcoal-dark px-3 py-2">
+                            <p className="font-semibold text-platinum">
+                              {r.senderName} ({r.senderRole})
+                            </p>
+                            <p className="text-silver-light">{r.message}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       </div>
     </main>
   );

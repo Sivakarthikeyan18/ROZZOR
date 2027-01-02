@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Heart, Minus, Plus, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, Heart, Minus, Plus, ShoppingCart, X } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { CATEGORY_LABELS, formatInr, resolveProductDiscount } from '../shared/types.ts';
 import { SafeImage } from './SafeImage.tsx';
@@ -43,7 +43,9 @@ export function QuickViewModal() {
     quickViewProduct.variants[0];
   const basePrice = variant ? variant.priceInr : quickViewProduct.basePriceInr;
   const discount = resolveProductDiscount(basePrice, quickViewProduct.categorySlug, promotions);
-  const availableStock = variant ? variant.stockQuantity : quickViewProduct.stockQuantity;
+  const availableStock = variant
+    ? Math.max(0, variant.stockQuantity - (variant.reservedQuantity ?? 0))
+    : quickViewProduct.stockQuantity;
   const saved = isWishlisted(quickViewProduct.id);
 
   return (
@@ -134,12 +136,14 @@ export function QuickViewModal() {
               <div className="mt-2 flex flex-wrap gap-2">
                 {quickViewProduct.variants.map((v) => {
                   const active = v.id === variant?.id;
+                  const vAvail = Math.max(0, v.stockQuantity - (v.reservedQuantity ?? 0));
                   return (
                     <button
                       key={v.id}
                       type="button"
+                      disabled={vAvail <= 0}
                       onClick={() => setSelectedVariantId(v.id)}
-                      className={`rozzor-squircle-xs inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      className={`rozzor-squircle-xs inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                         active ? 'rozzor-glass-btn-solid' : 'rozzor-glass-btn'
                       }`}
                     >
@@ -147,7 +151,7 @@ export function QuickViewModal() {
                         className="h-3 w-3 rounded-full border border-silver/30"
                         style={{ backgroundColor: v.colorHex }}
                       />
-                      <span>{v.label}</span>
+                      <span>{v.label}{vAvail <= 0 ? ' (Out)' : ''}</span>
                     </button>
                   );
                 })}
@@ -191,7 +195,7 @@ export function QuickViewModal() {
               }}
               className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex flex-1 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:opacity-45 cursor-pointer"
             >
-              <ShoppingBag className="h-4 w-4" />
+              <ShoppingCart className="h-4 w-4" />
               <span>Add to Cart</span>
             </button>
             <button

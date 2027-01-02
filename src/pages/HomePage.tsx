@@ -1,49 +1,116 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, ArrowUpRight, Compass, HelpCircle, Search, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ArrowRight, ArrowUpRight, Moon, Search, Sun, X } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
-import { PromoTickerBar } from '../components/PromoTickerBar.tsx';
 import { HeroCarousel } from '../components/HeroCarousel.tsx';
-import { CuratedExpressionsStrip } from '../components/CuratedExpressionsStrip.tsx';
-import { ProductCarousel } from '../components/ProductCarousel.tsx';
-import { ProductCard } from '../components/ProductCard.tsx';
-import { SafeImage } from '../components/SafeImage.tsx';
-import { AmbientBackdrop } from '../components/AmbientBackdrop.tsx';
-import { EditorialReveal } from '../components/EditorialReveal.tsx';
-import { MenswearTagsShowcase } from '../components/MenswearTagsShowcase.tsx';
+import { PromoTickerBar } from '../components/PromoTickerBar.tsx';
 import { InteractiveOutfitFigure } from '../components/InteractiveOutfitFigure.tsx';
+import { ProductCarousel } from '../components/ProductCarousel.tsx';
+import { CuratedExpressionsStrip } from '../components/CuratedExpressionsStrip.tsx';
+import { MenswearTagsShowcase } from '../components/MenswearTagsShowcase.tsx';
+import { EditorialReveal } from '../components/EditorialReveal.tsx';
+import { SafeImage } from '../components/SafeImage.tsx';
+import { resolveEffectiveDiscount, type Product } from '../shared/types.ts';
+import { applySeoMeta } from '../lib/seo.ts';
 
 export function HomePage() {
   const {
-    categories,
-    promotions,
     banners,
+    promotions,
+    categories,
     collections,
     products,
+    announcements,
+    recentlyViewedIds,
+    popularityCounts,
     storeLoading,
     storeError,
     refreshStorefront,
     navigate,
     setContactModalOpen,
+    theme,
+    toggleTheme,
   } = useRozzor();
-  const [searchQuery, setSearchQuery] = useState('');
+  const isDark = theme === 'dark';
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('rozzor_dismissed_announcements');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    applySeoMeta({
+      title: 'ROZZOR — Premium Menswear & Textile Storefront',
+      description: 'Shop ROZZOR cotton shirting, suiting fabrics, readymade shirts, hoodies, and cargo trousers from Tirunelveli.',
+    });
+  }, []);
+
+  const activeAnnouncement = useMemo(
+    () => announcements.find((a) => a.isActive && !dismissedIds.includes(a.id)) ?? null,
+    [announcements, dismissedIds]
+  );
+
+  const dismissAnnouncement = (id: string) => {
+    const next = [...dismissedIds, id];
+    setDismissedIds(next);
+    try {
+      window.sessionStorage.setItem('rozzor_dismissed_announcements', JSON.stringify(next));
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  const recentlyViewedProducts = useMemo(
+    () =>
+      recentlyViewedIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p))
+        .slice(0, 8),
+    [recentlyViewedIds, products]
+  );
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
-    const q = searchQuery.trim();
-    navigate(q ? `/catalog?q=${encodeURIComponent(q)}` : '/catalog');
+    const trimmed = searchTerm.trim();
+    navigate(trimmed ? `/catalog?q=${encodeURIComponent(trimmed)}` : '/catalog');
   };
+
+  const featuredProducts = useMemo(
+    () => products.filter((p) => p.isFeatured),
+    [products]
+  );
+
+  const newArrivals = useMemo(
+    () => products.filter((p) => p.isNewArrival),
+    [products]
+  );
+
+  const trendingProducts = useMemo(() => {
+    const withSales = products.filter((p) => (popularityCounts[p.id] ?? 0) > 0);
+    if (withSales.length > 0) {
+      return [...withSales].sort(
+        (a, b) => (popularityCounts[b.id] ?? 0) - (popularityCounts[a.id] ?? 0)
+      );
+    }
+    return products.filter((p) => p.isPopular);
+  }, [products, popularityCounts]);
+
+  const discountedProducts = useMemo(
+    () => products.filter((p) => Boolean(resolveEffectiveDiscount(p.basePriceInr, p, promotions))),
+    [products, promotions]
+  );
 
   if (storeLoading) {
     return (
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-10">
-        <div className="grid gap-8 lg:grid-cols-12">
-          <div className="rozzor-skeleton rozzor-squircle min-h-[420px] lg:col-span-6" />
-          <div className="flex flex-col justify-center space-y-5 lg:col-span-6">
-            <div className="rozzor-skeleton rozzor-squircle-xs h-3 w-44" />
-            <div className="rozzor-skeleton rozzor-squircle-sm h-16 w-4/5" />
-            <div className="rozzor-skeleton rozzor-squircle-sm h-16 w-3/5" />
-            <div className="rozzor-skeleton rozzor-squircle-sm h-12 w-52" />
-          </div>
+        <div className="rozzor-skeleton h-[420px] rounded-3xl" />
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="rozzor-skeleton h-80 rounded-2xl" />
+          ))}
         </div>
       </main>
     );
@@ -51,418 +118,344 @@ export function HomePage() {
 
   if (storeError) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
-        <h1 className="font-display text-3xl font-semibold text-platinum">
-          Storefront temporarily unavailable
-        </h1>
-        <p className="mt-3 text-sm text-silver-muted">{storeError}</p>
+      <main className="mx-auto max-w-2xl px-4 py-20 text-center">
+        <h1 className="font-display text-2xl font-semibold text-platinum">Storefront unavailable</h1>
+        <p className="mt-2 text-sm text-silver-muted">{storeError}</p>
         <button
           type="button"
           onClick={() => void refreshStorefront()}
-          className="rozzor-squircle-sm mt-6 bg-silver px-6 py-3 text-sm font-medium text-jet hover:bg-platinum cursor-pointer"
+          className="mt-6 rounded-xl bg-silver px-5 py-2.5 text-sm font-medium text-jet hover:bg-platinum cursor-pointer"
         >
-          Try Again
+          Retry
         </button>
       </main>
     );
   }
 
-  const getCollectionProducts = (collectionSlug: string, productIds: string[]) => {
-    const byId = productIds
-      .map((id) => products.find((p) => p.id === id))
-      .filter((p): p is NonNullable<typeof p> => Boolean(p));
-    if (byId.length > 0) return byId;
-    if (collectionSlug === 'featured-products') return products.filter((p) => p.isFeatured);
-    if (collectionSlug === 'new-arrivals') return products.filter((p) => p.isNewArrival);
-    if (collectionSlug === 'popular-collections') return products.filter((p) => p.isPopular);
-    return products.slice(0, 8);
-  };
-
-  const newArrivals = (() => {
-    const items = products.filter((p) => p.isNewArrival);
-    return (items.length >= 3 ? items : products).slice(0, 3);
-  })();
-
-  const featuredCollection = collections.find((c) => c.slug === 'featured-products') ?? collections[0];
-  const secondaryCollections = collections.filter((c) => c.id !== featuredCollection?.id);
-
   return (
-    <main className="pb-8">
-      {/* 1. 50/50 Split Hero */}
-      <HeroCarousel banners={banners} promotions={promotions} onNavigate={navigate} />
-
-      {/* Live Promotional Ticker */}
-      <div className="pt-5">
-        <PromoTickerBar />
-      </div>
-
-      {/* 2. New Arrival 3-Up Showcase */}
-      {newArrivals.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-10 lg:py-20" aria-label="New arrivals">
-          <EditorialReveal>
-            <div className="mb-10 text-center">
-              <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
-                Just Off The Loom
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-platinum sm:text-[42px]">
-                New Arrival
-              </h2>
-            </div>
-            <div className="grid gap-6 md:grid-cols-3">
-              {newArrivals.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </EditorialReveal>
-        </section>
-      )}
-
-      {/* 3. Monochrome 4-Up Category Squircle Cards */}
-      {categories.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10 lg:py-14" aria-label="Shop by category">
-          <EditorialReveal>
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
-                  Menswear Categories
-                </p>
-                <h2 className="mt-1 font-display text-3xl font-medium tracking-tight text-platinum sm:text-[38px]">
-                  Cloth Bolts &amp; Ready Cuts
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/catalog')}
-                className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[42px] items-center gap-2 px-6 text-xs font-semibold whitespace-nowrap cursor-pointer"
-              >
-                <span>View All Products</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {categories.map((cat, idx) => (
+    <main className="overflow-x-clip">
+      {activeAnnouncement && (
+        <div className="border-b border-charcoal-light bg-platinum text-jet">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs font-medium sm:px-6 lg:px-10">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{activeAnnouncement.message}</span>
+              {activeAnnouncement.linkLabel && activeAnnouncement.linkTarget && (
                 <button
-                  key={cat.slug}
                   type="button"
-                  onClick={() => navigate(`/catalog?category=${cat.slug}`)}
-                  className="rozzor-squircle group relative flex aspect-[3/4] flex-col justify-end overflow-hidden border border-charcoal bg-[#070707] p-5 text-left shadow-editorial transition-all duration-300 hover:-translate-y-1 hover:border-silver/60 cursor-pointer"
+                  onClick={() => navigate(activeAnnouncement.linkTarget!)}
+                  className="font-bold underline underline-offset-2 cursor-pointer"
                 >
-                  <SafeImage
-                    src={cat.imageUrl}
-                    alt={cat.name}
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070707]/95 via-[#070707]/35 to-transparent" />
-                  <div className="relative z-10 text-center">
-                    <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d4d4d4]">
-                      0{idx + 1} · Menswear
-                    </p>
-                    <h3 className="mt-1.5 font-sans text-sm font-bold uppercase tracking-[0.06em] text-[#f2f2f2]">
-                      {cat.name}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-[11px] text-[#c0c0c0]">
-                      {cat.description}
-                    </p>
-                  </div>
+                  {activeAnnouncement.linkLabel}
                 </button>
-              ))}
+              )}
             </div>
-          </EditorialReveal>
-        </section>
-      )}
-
-      {/* 4. Monochrome Mill Statement Split */}
-      <section className="relative my-14 overflow-hidden border-y border-charcoal bg-charcoal-dark" aria-label="Brand statement">
-        <div className="mx-auto grid max-w-[1600px] lg:grid-cols-12">
-          <div className="relative min-h-[380px] overflow-hidden bg-[#070707] lg:col-span-6 lg:min-h-[540px]">
-            <SafeImage
-              src={banners[1]?.imageUrl || banners[0]?.imageUrl || categories[0]?.imageUrl || ''}
-              alt="ROZZOR monochrome shirting and tailoring"
-              className="h-full w-full object-cover grayscale contrast-[1.18] transition-transform duration-700 hover:scale-[1.03]"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070707]/45 via-transparent to-[#070707]/70" />
-            <div className="absolute left-6 top-6 font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#e5e5e5]/85">
-              Combed Cotton · 310 GSM Twill · Boxy Cuts
-            </div>
-          </div>
-
-          <div className="relative flex flex-col justify-between bg-charcoal-dark px-6 py-12 sm:px-10 lg:col-span-6 lg:px-14 lg:py-14">
-            <div className="flex flex-wrap items-start justify-between gap-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-silver-dim">
-              <p className="max-w-[220px] leading-relaxed">
-                Cut cleanly in black, optic white, and slate grey.
-              </p>
-              <p className="max-w-[220px] text-right leading-relaxed">
-                Built to hold collar shape and knee structure after heavy wear.
-              </p>
-            </div>
-
-            <div className="my-10 flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
-              <h2
-                className="font-sans font-black uppercase leading-[0.88] tracking-[-0.04em] text-platinum lg:-ml-28 lg:relative lg:z-20"
-                style={{ fontSize: 'clamp(2.8rem, 6vw, 5.2rem)' }}
-              >
-                <span className="lg:mix-blend-difference lg:text-[#f2f2f2]">Cut Straight.</span>
-                <span className="block text-silver lg:text-[#c0c0c0]">Worn Hard.</span>
-              </h2>
-
-              <div className="rozzor-squircle-md h-32 w-32 shrink-0 overflow-hidden border border-charcoal-edge bg-[#0d0d0d] shadow-editorial sm:h-36 sm:w-36">
-                <SafeImage
-                  src={categories[1]?.imageUrl || banners[0]?.imageUrl || ''}
-                  alt="Pure cotton weave close-up"
-                  className="h-full w-full object-cover grayscale contrast-[1.18]"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-charcoal pt-5">
-              <p className="text-xs text-silver-muted">
-                Read how we mill our cloth and find our showroom on OpenStreetMap.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/about')}
-                className="rozzor-glass-btn rozzor-squircle-sm inline-flex min-h-[40px] items-center gap-2 px-5 text-xs font-semibold cursor-pointer"
-              >
-                <span>About &amp; Map</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => dismissAnnouncement(activeAnnouncement.id)}
+              className="rounded p-1 hover:bg-black/10 cursor-pointer"
+              aria-label="Dismiss announcement"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
-      </section>
+      )}
 
-      {/* 5. Quick Search Strip */}
-      <section className="mx-auto max-w-5xl px-4 pb-6 sm:px-6 lg:px-8" aria-label="Product search">
+      <PromoTickerBar />
+
+      <HeroCarousel banners={banners} promotions={promotions} onNavigate={navigate} />
+
+      {/* Prominent Storefront Search Bar */}
+      <section className="border-b border-charcoal/70 bg-jet/90 px-4 py-4 sm:px-6 lg:px-10">
         <form
           onSubmit={handleSearch}
-          className="ambient-glass-panel rozzor-squircle-md flex flex-col gap-2.5 p-2 shadow-editorial sm:flex-row sm:items-center"
+          className="mx-auto flex max-w-4xl items-center gap-2"
+          role="search"
+          aria-label="Search ROZZOR catalog"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-silver-muted" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-silver-muted" />
             <input
               type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search cotton poplin, heavyweight hoodies, utility cargos, kurtas..."
-              className="h-11 w-full bg-transparent pl-11 pr-4 text-sm text-platinum placeholder:text-silver-dim focus:outline-none"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search cotton fabrics, hoodies, cargos, shirts, or SKU..."
+              className="h-11 w-full rounded-xl border border-charcoal-light bg-charcoal-dark pl-10 pr-4 text-sm text-platinum placeholder:text-silver-dim transition-colors focus:border-silver focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex h-11 items-center justify-center px-7 text-xs font-semibold uppercase tracking-[0.06em] whitespace-nowrap shrink-0 cursor-pointer"
+            className="rozzor-glass-btn-solid rozzor-squircle-sm h-11 shrink-0 px-5 text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
           >
-            Search Catalog
+            Search
           </button>
         </form>
       </section>
 
-      {/* 6. Animated Menswear Tags & Label Craft Showcase */}
-      <EditorialReveal>
-        <MenswearTagsShowcase
-          onExploreCatalog={() => navigate('/catalog')}
-          onOpenContact={() => setContactModalOpen(true)}
-        />
-      </EditorialReveal>
-
-      {/* 7. Interactive Monochrome Hoodie + Cargo Outfit Inspector */}
+      {/* Vertical Alternating Category Rows (Real Live Inventory Counts) */}
       <section
-        className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10"
-        aria-label="Interactive ROZZOR outfit inspector"
+        className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10 lg:py-20"
+        aria-label="Shop by category rows"
       >
         <EditorialReveal>
-          <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-5">
-              <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver">
-                5-Look Wardrobe · Tap To Sprint &amp; Fan Out
-              </p>
-              <h2 className="font-display text-3xl font-bold tracking-[0.03em] text-platinum sm:text-[40px]">
-                Five Cuts. Click Center To Reveal Every Look.
-              </h2>
-              <p className="text-sm leading-relaxed text-silver-muted">
-                Click the stage to sprint our character to center and fan out all five menswear looks — Formals, Casuals, Hoodie &amp; Cargo, Summer Linen, and Shorts. Tap any outfit or garment zone for GSM weave specs, sizing, and pricing.
-              </p>
+          <div className="mb-12 text-center">
+            <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
+              Artisan Collections
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-platinum sm:text-[42px]">
+              Explore By Category
+            </h2>
+            <p className="mt-2 text-sm text-silver-muted">
+              Direct loom drops and ready-to-wear tailored fits with live showroom stock counts.
+            </p>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="rozzor-glass-surface rozzor-squircle-sm p-4">
-                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-silver-dim">
-                    5 Signature Cuts
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-platinum">
-                    Formals · Casuals · Hoodie · Summer · Shorts
-                  </p>
+          <div className="space-y-6 lg:space-y-8">
+            {categories.map((cat, idx) => {
+              const isEven = idx % 2 === 0;
+              const bgTone =
+                idx % 2 === 0
+                  ? 'bg-charcoal-dark/70 border-charcoal'
+                  : 'bg-charcoal-mid/60 border-charcoal-light';
+              const categoryProducts = products.filter((p) => p.categorySlug === cat.slug);
+              const totalUnits = categoryProducts.reduce((sum, p) => sum + p.stockQuantity, 0);
+              const lowStockCount = categoryProducts.filter(
+                (p) => p.stockQuantity > 0 && p.stockQuantity <= p.lowStockThreshold
+              ).length;
+
+              return (
+                <div
+                  key={cat.slug}
+                  className={`rozzor-squircle group relative overflow-hidden border p-6 shadow-editorial transition-all duration-300 hover:border-silver/60 sm:p-8 lg:p-10 ${bgTone}`}
+                >
+                  <div
+                    className={`grid items-center gap-8 lg:grid-cols-12 ${
+                      isEven ? '' : 'lg:grid-flow-dense'
+                    }`}
+                  >
+                    <div
+                      className={`relative aspect-[16/10] overflow-hidden rounded-2xl bg-charcoal lg:col-span-6 ${
+                        isEven ? '' : 'lg:col-start-7'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/catalog?category=${cat.slug}`)}
+                        className="block h-full w-full cursor-pointer"
+                        aria-label={`Browse ${cat.name}`}
+                      >
+                        <SafeImage
+                          src={cat.imageUrl}
+                          alt={cat.name}
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                        />
+                      </button>
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                      <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-jet/90 px-3 py-1 font-mono-tabular text-[10px] font-bold uppercase tracking-wider text-platinum backdrop-blur-sm">
+                        <span className="h-1.5 w-1.5 rounded-full bg-platinum" />
+                        <span>
+                          {totalUnits > 0
+                            ? `${totalUnits} Units in Stock`
+                            : 'Currently Restocking'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`space-y-4 lg:col-span-6 ${
+                        isEven ? '' : 'lg:col-start-1'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
+                          0{idx + 1} · ROZZOR Collection
+                        </span>
+                        <span className="rounded-md bg-silver/10 px-2 py-0.5 font-mono-tabular text-[9px] font-semibold text-silver">
+                          {categoryProducts.length} {categoryProducts.length === 1 ? 'Style' : 'Styles'}
+                        </span>
+                      </div>
+
+                      <h3 className="font-display text-2xl font-bold text-platinum sm:text-3xl">
+                        {cat.name}
+                      </h3>
+
+                      <p className="text-sm leading-relaxed text-silver-muted">
+                        {cat.description}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-4 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/catalog?category=${cat.slug}`)}
+                          className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[44px] items-center gap-2 px-6 text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
+                        >
+                          <span>Shop {cat.shortName}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+
+                        {lowStockCount > 0 && (
+                          <span className="font-mono-tabular text-xs font-medium text-silver">
+                            {lowStockCount} {lowStockCount === 1 ? 'style' : 'styles'} running low
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div className="rozzor-glass-surface rozzor-squircle-sm p-4">
-                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-silver-dim">
-                    Theme Inversion
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-platinum">
-                    Black / White Hoodie + Cargo Sync
-                  </p>
+              );
+            })}
+          </div>
+        </EditorialReveal>
+      </section>
+
+      {featuredProducts.length > 0 && (
+        <ProductCarousel
+          eyebrow="Selected Archive"
+          title="Featured Products"
+          subtitle="Handpicked fabrics and flagship garments ready for immediate dispatch."
+          products={featuredProducts}
+          onViewAll={() => navigate('/catalog?filter=featured')}
+        />
+      )}
+
+      {discountedProducts.length > 0 && (
+        <ProductCarousel
+          eyebrow="Live Savings"
+          title="Special Offers"
+          subtitle="Active product markdowns and approved storefront promotions."
+          products={discountedProducts}
+          onViewAll={() => navigate('/catalog?filter=discounted')}
+          tone="dark"
+        />
+      )}
+
+      {newArrivals.length > 0 && (
+        <ProductCarousel
+          eyebrow="Latest Drops"
+          title="New Arrivals"
+          subtitle="Newly added weaves, cuts, and tailored silhouettes."
+          products={newArrivals}
+          onViewAll={() => navigate('/catalog?sort=newest')}
+        />
+      )}
+
+      {trendingProducts.length > 0 && (
+        <ProductCarousel
+          eyebrow="Popular Selection"
+          title="Trending Now"
+          subtitle="Customer favorites based on live showroom demand and catalogue curation."
+          products={trendingProducts}
+          onViewAll={() => navigate('/catalog')}
+          tone="dark"
+        />
+      )}
+
+      {collections
+        .filter((col) => col.isActive)
+        .map((col) => {
+          const items =
+            col.productIds.length > 0
+              ? products.filter((p) => col.productIds.includes(p.id))
+              : col.categorySlug
+                ? products.filter((p) => p.categorySlug === col.categorySlug)
+                : [];
+          if (items.length === 0) return null;
+          return (
+            <ProductCarousel
+              key={col.id}
+              title={col.title}
+              subtitle={col.subtitle}
+              products={items}
+              onViewAll={() =>
+                navigate(col.categorySlug ? `/catalog?category=${col.categorySlug}` : '/catalog')
+              }
+            />
+          );
+        })}
+
+      {recentlyViewedProducts.length > 0 && (
+        <ProductCarousel
+          eyebrow="Picked Up Recently"
+          title="Recently Viewed"
+          subtitle="Return to items you explored across our storefront."
+          products={recentlyViewedProducts}
+          onViewAll={() => navigate('/catalog')}
+        />
+      )}
+
+      {/* Framed B&W Monochrome Palette & Interactive 5-Figure Runway Section */}
+      <section
+        className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10 lg:py-20"
+        aria-label="Monochrome palette and interactive standing outfit lineup"
+      >
+        <EditorialReveal>
+          <div className="grid items-stretch gap-6 lg:grid-cols-12">
+            <div className="editorial-card-surface rozzor-squircle flex flex-col justify-between gap-8 border border-charcoal p-6 sm:p-8 lg:col-span-5 lg:p-10">
+              <div>
+                <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver-dim">
+                  Monochrome Atelier · B&amp;W Edition
+                </p>
+                <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-platinum sm:text-4xl">
+                  Jet Black &amp; White,{' '}
+                  <span className="italic font-normal text-silver">inverted live.</span>
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-silver-muted">
+                  Switch between our deep jet-black studio palette and crisp platinum light mode. Every standing look in the lineup flips its garment colorway in sync with the storefront theme.
+                </p>
+
+                <div className="mt-6 grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl border border-charcoal-light bg-[#0d0d0d] p-3.5 text-[#f2f2f2]">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#a1a1aa]">
+                      Dark Mode
+                    </p>
+                    <p className="mt-1 font-semibold">Jet Black #0D0D0D</p>
+                  </div>
+                  <div className="rounded-xl border border-charcoal-light bg-[#f2f2f2] p-3.5 text-[#0d0d0d]">
+                    <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#525252]">
+                      Light Mode
+                    </p>
+                    <p className="mt-1 font-semibold">Platinum #F2F2F2</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 border-t border-charcoal pt-6">
                 <button
                   type="button"
-                  onClick={() => navigate('/catalog?category=readymade-garments')}
-                  className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[42px] items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
+                  onClick={toggleTheme}
+                  className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[44px] items-center gap-2 px-5 text-xs font-semibold cursor-pointer"
                 >
-                  <span>Shop Readymade Drops</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  <span>{isDark ? 'Switch to White Mode' : 'Switch to Jet Black Mode'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/account')}
-                  className="rozzor-glass-btn rozzor-squircle-sm inline-flex min-h-[42px] items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
+                  onClick={() => navigate('/catalog')}
+                  className="rozzor-glass-btn rozzor-squircle-sm inline-flex min-h-[44px] items-center gap-1.5 px-4 text-xs font-semibold cursor-pointer"
                 >
-                  <span>Customer Login</span>
+                  <span>Browse Shop</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
             <div className="lg:col-span-7">
-              <InteractiveOutfitFigure compact />
+              <InteractiveOutfitFigure compact className="h-full" />
             </div>
           </div>
         </EditorialReveal>
       </section>
 
-      {/* 8. Dedicated Pages Directory Strip (About & OpenMaps, Sizing FAQ, ROZZOR AI) */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10" aria-label="Showroom, sizing FAQ, and AI desk">
-        <EditorialReveal>
-          <div className="grid gap-4 md:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => navigate('/about')}
-              className="rozzor-glass-surface rozzor-squircle group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:border-silver/50 cursor-pointer"
-            >
-              <div>
-                <div className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver">
-                  <Compass className="h-4 w-4" />
-                </div>
-                <h3 className="mt-4 font-display text-2xl font-semibold text-platinum">
-                  About Us &amp; OpenMaps
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-silver-muted">
-                  Read how our Tirunelveli mill weaves cotton bolts, see showroom hours, and open OpenStreetMap directions straight to our door.
-                </p>
-              </div>
-              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-platinum">
-                <span>Open About Page</span>
-                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </button>
+      <CuratedExpressionsStrip
+        categories={categories}
+        products={products}
+        onNavigate={navigate}
+      />
 
-            <button
-              type="button"
-              onClick={() => navigate('/faq')}
-              className="rozzor-glass-surface rozzor-squircle group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:border-silver/50 cursor-pointer"
-            >
-              <div>
-                <div className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver">
-                  <HelpCircle className="h-4 w-4" />
-                </div>
-                <h3 className="mt-4 font-display text-2xl font-semibold text-platinum">
-                  Sizing, GSM &amp; Wash FAQ
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-silver-muted">
-                  Check chest/waist measurement tables, cloth meterage math for tailored shirts, and 30°C cold wash instructions.
-                </p>
-              </div>
-              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-platinum">
-                <span>Read Full FAQ</span>
-                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/rozzor-ai')}
-              className="rozzor-glass-surface rozzor-squircle group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:border-silver/50 cursor-pointer"
-            >
-              <div>
-                <div className="rozzor-glass-btn rozzor-squircle-xs inline-flex h-10 w-10 items-center justify-center text-silver">
-                  <Sparkles className="h-4 w-4" />
-                </div>
-                <h3 className="mt-4 font-display text-2xl font-semibold text-platinum">
-                  ROZZOR AI Cloth &amp; OCR Desk
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-silver-muted">
-                  Upload swatch photos, garment labels, or supplier PDF invoices via the Plus button to compare weaves and verify stock.
-                </p>
-              </div>
-              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-platinum">
-                <span>Launch ROZZOR AI</span>
-                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </button>
-          </div>
-        </EditorialReveal>
-      </section>
-
-      {/* 9. Fabrics & Tailored Cuts Strip */}
-      <div className="relative overflow-hidden">
-        <AmbientBackdrop variant="subtle" />
-        <div className="relative z-10">
-          <EditorialReveal>
-            <CuratedExpressionsStrip
-              categories={categories}
-              products={products}
-              onNavigate={navigate}
-            />
-          </EditorialReveal>
-        </div>
-      </div>
-
-      {/* 10. Spotlight Collection Carousel */}
-      {featuredCollection && (
-        <section className="relative my-8 overflow-hidden border-y border-charcoal bg-jet-deep py-16 text-platinum sm:py-20">
-          <AmbientBackdrop variant="navy" />
-          <div className="relative z-10">
-            <EditorialReveal>
-              <ProductCarousel
-                eyebrow="Featured Cuts"
-                title={featuredCollection.title}
-                subtitle={featuredCollection.subtitle}
-                products={getCollectionProducts(featuredCollection.slug, featuredCollection.productIds)}
-                viewAllLabel="Explore featured"
-                tone="dark"
-                onViewAll={() =>
-                  navigate(
-                    featuredCollection.categorySlug
-                      ? `/catalog?category=${featuredCollection.categorySlug}`
-                      : '/catalog'
-                  )
-                }
-              />
-            </EditorialReveal>
-          </div>
-        </section>
-      )}
-
-      {/* 11. Remaining Collections */}
-      {secondaryCollections.length > 0 && (
-        <div className="space-y-14 py-12">
-          {secondaryCollections.map((collection, idx) => (
-            <EditorialReveal key={collection.id} delayMs={idx * 40}>
-              <ProductCarousel
-                eyebrow={idx === 0 ? 'Just Landed' : 'Most Ordered'}
-                title={collection.title}
-                subtitle={collection.subtitle}
-                products={getCollectionProducts(collection.slug, collection.productIds)}
-                onViewAll={() =>
-                  navigate(
-                    collection.categorySlug
-                      ? `/catalog?category=${collection.categorySlug}`
-                      : '/catalog'
-                  )
-                }
-              />
-            </EditorialReveal>
-          ))}
-        </div>
-      )}
+      <MenswearTagsShowcase
+        onExploreCatalog={() => navigate('/catalog')}
+        onOpenContact={() => setContactModalOpen(true)}
+      />
     </main>
   );
 }

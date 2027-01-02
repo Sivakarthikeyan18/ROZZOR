@@ -11,6 +11,9 @@ import type {
   HomeCollection,
   Order,
   OrderStatus,
+  OrderStatusEvent,
+  PaymentMethod,
+  PaymentStatus,
   PortalRole,
   Product,
   ProductStatus,
@@ -25,9 +28,15 @@ import type {
   TickerMessage,
   UserProfile,
 } from '../src/shared/types.ts';
-import { isPromotionLive, resolveProductDiscount } from '../src/shared/types.ts';
+import { computeShippingFee, isPromotionLive, resolveEffectiveDiscount } from '../src/shared/types.ts';
 import { hashPassword } from './auth.ts';
 import { getSupabaseAdmin, getSupabaseReadiness } from './supabaseAdmin.ts';
+import {
+  getReviewSummaries,
+  listAnnouncements,
+  logInventoryMovement,
+  recordPayment,
+} from './commerceStore.ts';
 import {
   IMAGES,
   INITIAL_AUDIT_LOGS,
@@ -64,7 +73,27 @@ export interface CreateOrderInput {
   customerPhone: string;
   shippingAddress: string;
   notes: string;
+  paymentMethod?: PaymentMethod;
+  couponCode?: string | null;
+  couponDiscountInr?: number;
   items: Array<{ productId: string; variantId: string; quantity: number }>;
+}
+
+export interface UpdateOrderInput {
+  status?: OrderStatus;
+  paymentStatus?: PaymentStatus;
+  fulfillmentNote?: string;
+  trackingCarrier?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  inventoryState?: Order['inventoryState'];
+  reservationExpiresAt?: string | null;
+  paymentReference?: string;
+  paymentVerifiedBy?: string;
+  paymentVerifiedAt?: string | null;
+  cancelledReason?: string;
+  cancelledAt?: string | null;
+  timelineEntry?: OrderStatusEvent;
 }
 
 export interface RozzorRepository {
@@ -95,17 +124,68 @@ export interface RozzorRepository {
   saveCart(userId: string, items: CartItem[]): Promise<CartItem[]>;
   getWishlist(userId: string): Promise<string[]>;
   toggleWishlistItem(userId: string, productId: string): Promise<string[]>;
+  syncWishlist(userId: string, productIds: string[]): Promise<string[]>;
+  removeWishlistItem(userId: string, productId: string): Promise<string[]>;
 
-  // Orders
+  // Orders & Atomic Inventory Lifecycle
   createOrder(input: CreateOrderInput): Promise<{ order: Order; duplicate: boolean }>;
   listCustomerOrders(userId: string, email: string): Promise<Order[]>;
   listAllOrders(): Promise<Order[]>;
-  updateOrder(id: string, input: { status?: OrderStatus; fulfillmentNote?: string }): Promise<Order>;
+  updateOrder(id: string, input: UpdateOrderInput): Promise<Order>;
+  confirmOrderReservation(orderId: string, actorName: string, actorId?: string): Promise<Order>;
+  releaseOrderReservation(orderId: string, actorName: string, reason: string, actorId?: string): Promise<Order>;
+  restockOrderItems(orderId: string, actorName: string, reason: string, movementType: 'cancel_restock' | 'return_restock', actorId?: string): Promise<Order>;
+  adjustVariantStock(input: {
+    productId: string;
+    variantId: string;
+    delta: number;
+    reason: string;
+    actorName: string;
+    actorId?: string;
+  }): Promise<Product>;
+  expireStaleReservations(): Promise<number>;
 
   // Catalogue & CMS
   listAllProducts(): Promise<Product[]>;
-  createProduct(input: Omit<Product, 'id' | 'slug' | 'updatedAt' | 'isPlaceholder' | 'images' | 'specifications' | 'variants' | 'status' | 'lowStockThreshold'> & { imageUrl?: string }): Promise<Product>;
-  updateProduct(id: string, input: Partial<Pick<Product, 'name' | 'basePriceInr' | 'stockQuantity' | 'isFeatured' | 'isNewArrival' | 'isPopular' | 'status'>>): Promise<Product>;
+  createProduct(
+    input: Omit<
+      Product,
+      'id' | 'slug' | 'updatedAt' | 'isPlaceholder' | 'images' | 'specifications' | 'variants' | 'status' | 'lowStockThreshold'
+    > & {
+      imageUrl?: string;
+      images?: string[];
+      lowStockThreshold?: number;
+      status?: ProductStatus;
+      variants?: Product['variants'];
+      specifications?: Product['specifications'];
+    }
+  ): Promise<Product>;
+  updateProduct(
+    id: string,
+    input: Partial<
+      Pick<
+        Product,
+        | 'name'
+        | 'sku'
+        | 'categorySlug'
+        | 'subcategory'
+        | 'description'
+        | 'unitLabel'
+        | 'basePriceInr'
+        | 'discountPriceInr'
+        | 'stockQuantity'
+        | 'lowStockThreshold'
+        | 'isFeatured'
+        | 'isNewArrival'
+        | 'isPopular'
+        | 'status'
+        | 'images'
+        | 'variants'
+        | 'specifications'
+      >
+    >
+  ): Promise<Product>;
+  deleteProduct(id: string): Promise<void>;
   listAllBanners(): Promise<HeroBanner[]>;
   createBanner(input: Omit<HeroBanner, 'id' | 'sortOrder' | 'isActive' | 'isPlaceholder'>): Promise<HeroBanner>;
   updateBanner(id: string, input: Partial<Pick<HeroBanner, 'title' | 'subtitle' | 'ctaLabel' | 'isActive' | 'sortOrder' | 'promotionId'>>): Promise<HeroBanner>;
@@ -199,6 +279,10 @@ class SupabaseRepository implements RozzorRepository {
       categorySlug: row.category_slug as CategorySlug,
       subcategory: String(row.subcategory),
       basePriceInr: Number(row.base_price_inr),
+      discountPriceInr:
+        row.discount_price_inr !== null && row.discount_price_inr !== undefined
+          ? Number(row.discount_price_inr)
+          : null,
       unitLabel: String(row.unit_label),
       stockQuantity: Number(row.stock_quantity),
       lowStockThreshold: Number(row.low_stock_threshold ?? 10),
@@ -217,6 +301,7 @@ class SupabaseRepository implements RozzorRepository {
         fabricDetail: String(v.fabric_detail ?? 'Cotton'),
         priceInr: Number(v.price_inr),
         stockQuantity: Number(v.stock_quantity),
+        reservedQuantity: Number(v.reserved_quantity ?? 0),
         skuSuffix: String(v.sku_suffix ?? 'STD'),
       })),
       isPlaceholder: Boolean(row.is_placeholder),
@@ -252,12 +337,27 @@ class SupabaseRepository implements RozzorRepository {
       shippingAddress: String(row.shipping_address),
       channel: row.channel === 'in_store_placeholder' ? 'in_store_placeholder' : 'online',
       status: row.status as OrderStatus,
-      paymentStatus: row.payment_status === 'not_charged_demo' ? 'not_charged_demo' : 'pending_provider',
+      paymentMethod: row.payment_method === 'gpay' ? 'gpay' : 'cod',
+      paymentStatus: (row.payment_status as PaymentStatus) ?? 'pending',
       subtotalInr: Number(row.subtotal_inr),
       discountInr: Number(row.discount_inr ?? 0),
+      couponCode: row.coupon_code ? String(row.coupon_code) : null,
+      couponDiscountInr: Number(row.coupon_discount_inr ?? 0),
+      shippingFeeInr: Number(row.shipping_fee_inr ?? 0),
       totalInr: Number(row.total_inr ?? row.subtotal_inr),
       notes: String(row.notes ?? ''),
       fulfillmentNote: String(row.fulfillment_note ?? ''),
+      trackingCarrier: String(row.tracking_carrier ?? ''),
+      trackingNumber: String(row.tracking_number ?? ''),
+      trackingUrl: String(row.tracking_url ?? ''),
+      inventoryState: (row.inventory_state as Order['inventoryState']) ?? 'deducted',
+      reservationExpiresAt: row.reservation_expires_at ? String(row.reservation_expires_at) : null,
+      paymentReference: row.payment_reference ? String(row.payment_reference) : '',
+      paymentVerifiedBy: row.payment_verified_by ? String(row.payment_verified_by) : '',
+      paymentVerifiedAt: row.payment_verified_at ? String(row.payment_verified_at) : null,
+      cancelledReason: row.cancelled_reason ? String(row.cancelled_reason) : '',
+      cancelledAt: row.cancelled_at ? String(row.cancelled_at) : null,
+      statusTimeline: Array.isArray(row.status_timeline) ? (row.status_timeline as OrderStatusEvent[]) : [],
       isPlaceholder: Boolean(row.is_placeholder),
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -274,7 +374,7 @@ class SupabaseRepository implements RozzorRepository {
   }
 
   async getStorefront(): Promise<StorefrontPayload> {
-    const [cats, banners, cols, prods, vars, ticks, promos, settings] = await Promise.all([
+    const [cats, banners, cols, prods, vars, ticks, promos, settings, orderItemsRes] = await Promise.all([
       this.client.from('categories').select('*').order('sort_order'),
       this.client.from('hero_banners').select('*').eq('is_active', true).order('sort_order'),
       this.client.from('home_collections').select('*').eq('is_active', true).order('sort_order'),
@@ -283,7 +383,14 @@ class SupabaseRepository implements RozzorRepository {
       this.client.from('ticker_messages').select('*').eq('is_active', true).order('sort_order'),
       this.client.from('promotions').select('*').eq('is_approved', true).eq('is_active', true),
       this.client.from('site_settings').select('*').eq('id', 1).maybeSingle(),
+      this.client.from('order_items').select('product_id, quantity'),
     ]);
+
+    const popularityCounts: Record<string, number> = {};
+    for (const row of (orderItemsRes.data ?? []) as Record<string, unknown>[]) {
+      const pid = row.product_id ? String(row.product_id) : '';
+      if (pid) popularityCounts[pid] = (popularityCounts[pid] ?? 0) + Number(row.quantity ?? 0);
+    }
 
     if (cats.error || banners.error || cols.error || prods.error || vars.error || ticks.error || promos.error) {
       throw new RepoError('Failed to read storefront data from Supabase.', 500);
@@ -298,6 +405,35 @@ class SupabaseRepository implements RozzorRepository {
     const livePromotions = ((promos.data ?? []) as Record<string, unknown>[])
       .map((p) => this.mapPromotion(p))
       .filter((p) => isPromotionLive(p));
+
+    const [announcements, reviewSummaries] = await Promise.all([
+      listAnnouncements(true),
+      getReviewSummaries(),
+    ]);
+    const resolvedSettings: SiteSettings = settings.data
+      ? {
+          businessName: String(settings.data.business_name),
+          tagline: String(settings.data.tagline),
+          addressPlaceholder: String(settings.data.address_placeholder),
+          phonePlaceholder: String(settings.data.phone_placeholder),
+          emailPlaceholder: String(settings.data.email_placeholder),
+          hoursPlaceholder: String(settings.data.hours_placeholder),
+          tradeModeNotice: String(settings.data.trade_mode_notice),
+          shippingPolicyNotice: String(settings.data.shipping_policy_notice),
+          returnPolicyNotice: String(settings.data.return_policy_notice),
+          paymentPolicyNotice: String(settings.data.payment_policy_notice),
+          gpayMerchantPhone: String(settings.data.gpay_merchant_phone ?? ''),
+          gpayMerchantName: String(settings.data.gpay_merchant_name ?? 'ROZZOR'),
+          gpayUpiId: String(settings.data.gpay_upi_id ?? ''),
+          shippingFeeInr: Number(settings.data.shipping_fee_inr ?? 99),
+          freeShippingAboveInr: Number(settings.data.free_shipping_above_inr ?? 1999),
+          estimatedDeliveryNote: String(settings.data.estimated_delivery_note ?? '3–7 business days across India'),
+          ceoNotificationEmail: String(settings.data.ceo_notification_email ?? ''),
+          managerNotificationEmail: String(settings.data.manager_notification_email ?? ''),
+          reservationExpiryMinutes: Number(settings.data.reservation_expiry_minutes ?? 30),
+          updatedAt: String(settings.data.updated_at),
+        }
+      : INITIAL_SITE_SETTINGS;
 
     return {
       categories: ((cats.data ?? []) as Record<string, unknown>[]).map((c) => ({
@@ -344,21 +480,23 @@ class SupabaseRepository implements RozzorRepository {
       products: ((prods.data ?? []) as Record<string, unknown>[]).map((p) =>
         this.mapProduct(p, varsByProd.get(String(p.id)) ?? [])
       ),
-      settings: settings.data
-        ? {
-            businessName: String(settings.data.business_name),
-            tagline: String(settings.data.tagline),
-            addressPlaceholder: String(settings.data.address_placeholder),
-            phonePlaceholder: String(settings.data.phone_placeholder),
-            emailPlaceholder: String(settings.data.email_placeholder),
-            hoursPlaceholder: String(settings.data.hours_placeholder),
-            tradeModeNotice: String(settings.data.trade_mode_notice),
-            shippingPolicyNotice: String(settings.data.shipping_policy_notice),
-            returnPolicyNotice: String(settings.data.return_policy_notice),
-            paymentPolicyNotice: String(settings.data.payment_policy_notice),
-            updatedAt: String(settings.data.updated_at),
-          }
-        : INITIAL_SITE_SETTINGS,
+      announcements,
+      popularityCounts,
+      reviewSummaries,
+      shippingConfig: {
+        shippingFeeInr: resolvedSettings.shippingFeeInr ?? 99,
+        freeShippingAboveInr: resolvedSettings.freeShippingAboveInr ?? 1999,
+        estimatedDeliveryNote: resolvedSettings.estimatedDeliveryNote ?? '3–7 business days across India',
+      },
+      paymentConfig: {
+        gpayEnabled: Boolean(resolvedSettings.gpayMerchantPhone?.trim() || resolvedSettings.gpayUpiId?.trim()),
+        gpayMerchantName: resolvedSettings.gpayMerchantName || 'ROZZOR',
+        gpayMerchantPhoneConfigured: Boolean(resolvedSettings.gpayMerchantPhone?.trim()),
+        gpayMerchantPhone: resolvedSettings.gpayMerchantPhone || '',
+        gpayUpiId: resolvedSettings.gpayUpiId || '',
+        codEnabled: true,
+      },
+      settings: resolvedSettings,
       storageMode: 'supabase',
     };
   }
@@ -513,8 +651,26 @@ class SupabaseRepository implements RozzorRepository {
     if (existing) {
       await this.client.from('wishlists').delete().eq('id', existing.id);
     } else {
-      await this.client.from('wishlists').insert({ user_id: userId, product_id: productId });
+      await this.client
+        .from('wishlists')
+        .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id', ignoreDuplicates: true });
     }
+    return this.getWishlist(userId);
+  }
+
+  async syncWishlist(userId: string, productIds: string[]): Promise<string[]> {
+    const unique = Array.from(new Set(productIds.filter(Boolean)));
+    if (unique.length > 0) {
+      const rows = unique.map((product_id) => ({ user_id: userId, product_id }));
+      await this.client
+        .from('wishlists')
+        .upsert(rows, { onConflict: 'user_id,product_id', ignoreDuplicates: true });
+    }
+    return this.getWishlist(userId);
+  }
+
+  async removeWishlistItem(userId: string, productId: string): Promise<string[]> {
+    await this.client.from('wishlists').delete().eq('user_id', userId).eq('product_id', productId);
     return this.getWishlist(userId);
   }
 
@@ -583,14 +739,270 @@ class SupabaseRepository implements RozzorRepository {
     return this.hydrateOrders((data ?? []) as Record<string, unknown>[]);
   }
 
-  async updateOrder(id: string, input: { status?: OrderStatus; fulfillmentNote?: string }): Promise<Order> {
-    const patch: Record<string, unknown> = {};
+  async updateOrder(id: string, input: UpdateOrderInput): Promise<Order> {
+    const { data: existing } = await this.client.from('orders').select('status_timeline').eq('id', id).maybeSingle();
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (input.status !== undefined) patch.status = input.status;
+    if (input.paymentStatus !== undefined) patch.payment_status = input.paymentStatus;
     if (input.fulfillmentNote !== undefined) patch.fulfillment_note = input.fulfillmentNote;
+    if (input.trackingCarrier !== undefined) patch.tracking_carrier = input.trackingCarrier;
+    if (input.trackingNumber !== undefined) patch.tracking_number = input.trackingNumber;
+    if (input.trackingUrl !== undefined) patch.tracking_url = input.trackingUrl;
+    if (input.inventoryState !== undefined) patch.inventory_state = input.inventoryState;
+    if (input.reservationExpiresAt !== undefined) patch.reservation_expires_at = input.reservationExpiresAt;
+    if (input.paymentReference !== undefined) patch.payment_reference = input.paymentReference;
+    if (input.paymentVerifiedBy !== undefined) patch.payment_verified_by = input.paymentVerifiedBy;
+    if (input.paymentVerifiedAt !== undefined) patch.payment_verified_at = input.paymentVerifiedAt;
+    if (input.cancelledReason !== undefined) patch.cancelled_reason = input.cancelledReason;
+    if (input.cancelledAt !== undefined) patch.cancelled_at = input.cancelledAt;
+    if (input.timelineEntry) {
+      const timeline = Array.isArray(existing?.status_timeline)
+        ? [...(existing.status_timeline as OrderStatusEvent[]), input.timelineEntry]
+        : [input.timelineEntry];
+      patch.status_timeline = timeline;
+    }
     const { data, error } = await this.client.from('orders').update(patch).eq('id', id).select('*').single();
-    if (error || !data) throw new RepoError('Order not found.', 404);
+    if (error || !data) throw new RepoError('Order not found or update failed.', 404);
     const { data: items } = await this.client.from('order_items').select('*').eq('order_id', id);
     return this.mapOrder(data, (items ?? []) as Record<string, unknown>[]);
+  }
+
+  async confirmOrderReservation(orderId: string, actorName: string, actorId?: string): Promise<Order> {
+    const orders = await this.listAllOrders();
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) throw new RepoError('Order not found.', 404);
+    if (order.inventoryState === 'deducted') return order;
+    for (const item of order.items) {
+      if (item.variantId) {
+        const { data: v } = await this.client
+          .from('product_variants')
+          .select('stock_quantity, reserved_quantity')
+          .eq('id', item.variantId)
+          .maybeSingle();
+        if (v) {
+          const before = Number(v.stock_quantity);
+          const after = Math.max(0, before - item.quantity);
+          const reservedAfter = Math.max(0, Number(v.reserved_quantity ?? 0) - item.quantity);
+          await this.client
+            .from('product_variants')
+            .update({ stock_quantity: after, reserved_quantity: reservedAfter })
+            .eq('id', item.variantId);
+          await logInventoryMovement({
+            productId: item.productId,
+            variantId: item.variantId,
+            productName: item.productName,
+            variantLabel: item.variantLabel,
+            actorId,
+            actorName,
+            movementType: 'confirm_gpay',
+            quantityDelta: -item.quantity,
+            stockBefore: before,
+            stockAfter: after,
+            reservedAfter,
+            reason: `Google Pay payment verified for ${order.orderNumber}`,
+            orderId: order.id,
+          });
+        }
+      }
+      const { data: p } = await this.client
+        .from('products')
+        .select('stock_quantity')
+        .eq('id', item.productId)
+        .maybeSingle();
+      if (p) {
+        await this.client
+          .from('products')
+          .update({ stock_quantity: Math.max(0, Number(p.stock_quantity) - item.quantity) })
+          .eq('id', item.productId);
+      }
+    }
+    return this.updateOrder(orderId, {
+      inventoryState: 'deducted',
+      reservationExpiresAt: null,
+      paymentStatus: 'paid',
+      paymentVerifiedBy: actorName,
+      paymentVerifiedAt: new Date().toISOString(),
+    });
+  }
+
+  async releaseOrderReservation(orderId: string, actorName: string, reason: string, actorId?: string): Promise<Order> {
+    const orders = await this.listAllOrders();
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) throw new RepoError('Order not found.', 404);
+    if (order.inventoryState !== 'reserved') return order;
+    for (const item of order.items) {
+      if (item.variantId) {
+        const { data: v } = await this.client
+          .from('product_variants')
+          .select('stock_quantity, reserved_quantity')
+          .eq('id', item.variantId)
+          .maybeSingle();
+        if (v) {
+          const stock = Number(v.stock_quantity);
+          const reservedAfter = Math.max(0, Number(v.reserved_quantity ?? 0) - item.quantity);
+          await this.client
+            .from('product_variants')
+            .update({ reserved_quantity: reservedAfter })
+            .eq('id', item.variantId);
+          await logInventoryMovement({
+            productId: item.productId,
+            variantId: item.variantId,
+            productName: item.productName,
+            variantLabel: item.variantLabel,
+            actorId,
+            actorName,
+            movementType: 'release_gpay',
+            quantityDelta: 0,
+            stockBefore: stock,
+            stockAfter: stock,
+            reservedAfter,
+            reason,
+            orderId: order.id,
+          });
+        }
+      }
+    }
+    return this.updateOrder(orderId, {
+      inventoryState: 'released',
+      reservationExpiresAt: null,
+    });
+  }
+
+  async restockOrderItems(
+    orderId: string,
+    actorName: string,
+    reason: string,
+    movementType: 'cancel_restock' | 'return_restock',
+    actorId?: string
+  ): Promise<Order> {
+    const orders = await this.listAllOrders();
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) throw new RepoError('Order not found.', 404);
+    if (order.inventoryState === 'reserved') {
+      return this.releaseOrderReservation(orderId, actorName, reason, actorId);
+    }
+    if (order.inventoryState === 'restocked' || order.inventoryState === 'released') return order;
+    for (const item of order.items) {
+      if (item.variantId) {
+        const { data: v } = await this.client
+          .from('product_variants')
+          .select('stock_quantity, reserved_quantity')
+          .eq('id', item.variantId)
+          .maybeSingle();
+        if (v) {
+          const before = Number(v.stock_quantity);
+          const after = before + item.quantity;
+          await this.client.from('product_variants').update({ stock_quantity: after }).eq('id', item.variantId);
+          await logInventoryMovement({
+            productId: item.productId,
+            variantId: item.variantId,
+            productName: item.productName,
+            variantLabel: item.variantLabel,
+            actorId,
+            actorName,
+            movementType,
+            quantityDelta: item.quantity,
+            stockBefore: before,
+            stockAfter: after,
+            reservedAfter: Number(v.reserved_quantity ?? 0),
+            reason,
+            orderId: order.id,
+          });
+        }
+      }
+      const { data: p } = await this.client
+        .from('products')
+        .select('stock_quantity')
+        .eq('id', item.productId)
+        .maybeSingle();
+      if (p) {
+        await this.client
+          .from('products')
+          .update({ stock_quantity: Number(p.stock_quantity) + item.quantity })
+          .eq('id', item.productId);
+      }
+    }
+    return this.updateOrder(orderId, { inventoryState: 'restocked' });
+  }
+
+  async adjustVariantStock(input: {
+    productId: string;
+    variantId: string;
+    delta: number;
+    reason: string;
+    actorName: string;
+    actorId?: string;
+  }): Promise<Product> {
+    const { data: v } = await this.client
+      .from('product_variants')
+      .select('*')
+      .eq('id', input.variantId)
+      .eq('product_id', input.productId)
+      .maybeSingle();
+    if (!v) throw new RepoError('Variant not found.', 404);
+    const before = Number(v.stock_quantity);
+    const reserved = Number(v.reserved_quantity ?? 0);
+    const after = before + input.delta;
+    if (after < reserved) {
+      throw new RepoError(`Stock cannot drop below reserved quantity (${reserved}).`, 400);
+    }
+    await this.client.from('product_variants').update({ stock_quantity: after }).eq('id', input.variantId);
+    const { data: p } = await this.client.from('products').select('name, stock_quantity').eq('id', input.productId).single();
+    if (p) {
+      await this.client
+        .from('products')
+        .update({ stock_quantity: Math.max(0, Number(p.stock_quantity) + input.delta) })
+        .eq('id', input.productId);
+    }
+    await logInventoryMovement({
+      productId: input.productId,
+      variantId: input.variantId,
+      productName: String(p?.name ?? 'Product'),
+      variantLabel: String(v.label ?? 'Standard'),
+      actorId: input.actorId,
+      actorName: input.actorName,
+      movementType: 'manual_adjust',
+      quantityDelta: input.delta,
+      stockBefore: before,
+      stockAfter: after,
+      reservedAfter: reserved,
+      reason: input.reason,
+    });
+    const all = await this.listAllProducts();
+    const updated = all.find((x) => x.id === input.productId);
+    if (!updated) throw new RepoError('Product not found.', 404);
+    return updated;
+  }
+
+  async expireStaleReservations(): Promise<number> {
+    const orders = await this.listAllOrders();
+    const now = Date.now();
+    let count = 0;
+    for (const o of orders) {
+      if (
+        o.paymentMethod === 'gpay' &&
+        o.inventoryState === 'reserved' &&
+        o.paymentStatus === 'pending' &&
+        o.reservationExpiresAt &&
+        new Date(o.reservationExpiresAt).getTime() < now
+      ) {
+        await this.releaseOrderReservation(o.id, 'System', 'Google Pay reservation window expired.');
+        await this.updateOrder(o.id, {
+          status: 'cancelled',
+          paymentStatus: 'cancelled',
+          cancelledReason: 'Payment window expired automatically.',
+          cancelledAt: new Date().toISOString(),
+          timelineEntry: {
+            status: 'cancelled',
+            note: 'Payment reservation expired and stock was released.',
+            actor: 'System',
+            timestamp: new Date().toISOString(),
+          },
+        });
+        count += 1;
+      }
+    }
+    return count;
   }
 
   async listAllProducts(): Promise<Product[]> {
@@ -609,64 +1021,163 @@ class SupabaseRepository implements RozzorRepository {
     );
   }
 
-  async createProduct(input: Omit<Product, 'id' | 'slug' | 'updatedAt' | 'isPlaceholder' | 'images' | 'specifications' | 'variants' | 'status' | 'lowStockThreshold'> & { imageUrl?: string }): Promise<Product> {
+  async createProduct(
+    input: Omit<
+      Product,
+      'id' | 'slug' | 'updatedAt' | 'isPlaceholder' | 'images' | 'specifications' | 'variants' | 'status' | 'lowStockThreshold'
+    > & {
+      imageUrl?: string;
+      images?: string[];
+      lowStockThreshold?: number;
+      status?: ProductStatus;
+      variants?: Product['variants'];
+      specifications?: Product['specifications'];
+    }
+  ): Promise<Product> {
     const slug = `${slugify(input.name)}-${Math.floor(100 + Math.random() * 900)}`;
-    const { data, error } = await this.client
-      .from('products')
-      .insert({
-        slug,
-        sku: input.sku,
-        name: input.name,
-        description: input.description,
-        category_slug: input.categorySlug,
-        subcategory: input.subcategory,
-        base_price_inr: input.basePriceInr,
-        unit_label: input.unitLabel,
-        stock_quantity: input.stockQuantity,
-        low_stock_threshold: 10,
-        status: 'active',
-        is_featured: input.isFeatured,
-        is_new_arrival: input.isNewArrival,
-        is_popular: input.isPopular,
-        images: [input.imageUrl || CATEGORY_IMAGE_FALLBACK[input.categorySlug]],
-        specifications: [{ label: 'Category', value: input.subcategory }],
-        is_placeholder: false,
-      })
-      .select('*')
-      .single();
+    const imageList =
+      input.images && input.images.length > 0
+        ? input.images
+        : [input.imageUrl || CATEGORY_IMAGE_FALLBACK[input.categorySlug]];
+    const insertRow: Record<string, unknown> = {
+      slug,
+      sku: input.sku,
+      name: input.name,
+      description: input.description,
+      category_slug: input.categorySlug,
+      subcategory: input.subcategory,
+      base_price_inr: input.basePriceInr,
+      unit_label: input.unitLabel,
+      stock_quantity: input.stockQuantity,
+      low_stock_threshold: input.lowStockThreshold ?? 10,
+      status: input.status ?? 'active',
+      is_featured: input.isFeatured,
+      is_new_arrival: input.isNewArrival,
+      is_popular: input.isPopular,
+      images: imageList,
+      specifications:
+        input.specifications && input.specifications.length > 0
+          ? input.specifications
+          : [{ label: 'Category', value: input.subcategory }],
+      is_placeholder: false,
+    };
+    if (input.discountPriceInr !== undefined) {
+      insertRow.discount_price_inr = input.discountPriceInr;
+    }
+
+    const { data, error } = await this.client.from('products').insert(insertRow).select('*').single();
     if (error || !data) throw new RepoError('Could not create product in Supabase.', 400);
 
-    const { data: vData } = await this.client
-      .from('product_variants')
-      .insert({
-        product_id: data.id,
-        label: 'Standard Option',
-        size: 'Standard',
-        color_name: 'Navy',
-        color_hex: '#0F2544',
-        fabric_detail: input.subcategory,
-        price_inr: input.basePriceInr,
-        stock_quantity: input.stockQuantity,
-        sku_suffix: 'STD',
-      })
-      .select('*');
+    const variantRows =
+      input.variants && input.variants.length > 0
+        ? input.variants.map((v) => ({
+            product_id: data.id,
+            label: v.label,
+            size: v.size || 'Standard',
+            color_name: v.colorName || 'Black',
+            color_hex: v.colorHex || '#111111',
+            fabric_detail: v.fabricDetail || input.subcategory,
+            price_inr: v.priceInr,
+            stock_quantity: v.stockQuantity,
+            sku_suffix: v.skuSuffix || 'STD',
+          }))
+        : [
+            {
+              product_id: data.id,
+              label: 'Standard Option',
+              size: 'Standard',
+              color_name: 'Jet Black',
+              color_hex: '#111111',
+              fabric_detail: input.subcategory,
+              price_inr: input.basePriceInr,
+              stock_quantity: input.stockQuantity,
+              sku_suffix: 'STD',
+            },
+          ];
 
+    const { data: vData } = await this.client.from('product_variants').insert(variantRows).select('*');
     return this.mapProduct(data, (vData ?? []) as Record<string, unknown>[]);
   }
 
-  async updateProduct(id: string, input: Partial<Pick<Product, 'name' | 'basePriceInr' | 'stockQuantity' | 'isFeatured' | 'isNewArrival' | 'isPopular' | 'status'>>): Promise<Product> {
+  async updateProduct(
+    id: string,
+    input: Partial<
+      Pick<
+        Product,
+        | 'name'
+        | 'sku'
+        | 'categorySlug'
+        | 'subcategory'
+        | 'description'
+        | 'unitLabel'
+        | 'basePriceInr'
+        | 'discountPriceInr'
+        | 'stockQuantity'
+        | 'lowStockThreshold'
+        | 'isFeatured'
+        | 'isNewArrival'
+        | 'isPopular'
+        | 'status'
+        | 'images'
+        | 'variants'
+        | 'specifications'
+      >
+    >
+  ): Promise<Product> {
     const patch: Record<string, unknown> = {};
     if (input.name !== undefined) patch.name = input.name;
+    if (input.sku !== undefined) patch.sku = input.sku;
+    if (input.categorySlug !== undefined) patch.category_slug = input.categorySlug;
+    if (input.subcategory !== undefined) patch.subcategory = input.subcategory;
+    if (input.description !== undefined) patch.description = input.description;
+    if (input.unitLabel !== undefined) patch.unit_label = input.unitLabel;
     if (input.basePriceInr !== undefined) patch.base_price_inr = input.basePriceInr;
+    if (input.discountPriceInr !== undefined) patch.discount_price_inr = input.discountPriceInr;
     if (input.stockQuantity !== undefined) patch.stock_quantity = input.stockQuantity;
+    if (input.lowStockThreshold !== undefined) patch.low_stock_threshold = input.lowStockThreshold;
     if (input.isFeatured !== undefined) patch.is_featured = input.isFeatured;
     if (input.isNewArrival !== undefined) patch.is_new_arrival = input.isNewArrival;
     if (input.isPopular !== undefined) patch.is_popular = input.isPopular;
     if (input.status !== undefined) patch.status = input.status;
-    const { data, error } = await this.client.from('products').update(patch).eq('id', id).select('*').single();
-    if (error || !data) throw new RepoError('Product not found.', 404);
+    if (input.images !== undefined) patch.images = input.images;
+    if (input.specifications !== undefined) patch.specifications = input.specifications;
+
+    let data: Record<string, unknown> | null = null;
+    if (Object.keys(patch).length > 0) {
+      const res = await this.client.from('products').update(patch).eq('id', id).select('*').single();
+      if (res.error || !res.data) throw new RepoError('Product not found.', 404);
+      data = res.data as Record<string, unknown>;
+    } else {
+      const res = await this.client.from('products').select('*').eq('id', id).single();
+      if (res.error || !res.data) throw new RepoError('Product not found.', 404);
+      data = res.data as Record<string, unknown>;
+    }
+
+    if (input.variants !== undefined) {
+      await this.client.from('product_variants').delete().eq('product_id', id);
+      if (input.variants.length > 0) {
+        const variantRows = input.variants.map((v) => ({
+          product_id: id,
+          label: v.label,
+          size: v.size || 'Standard',
+          color_name: v.colorName || 'Black',
+          color_hex: v.colorHex || '#111111',
+          fabric_detail: v.fabricDetail || String(data!.subcategory ?? ''),
+          price_inr: v.priceInr,
+          stock_quantity: v.stockQuantity,
+          sku_suffix: v.skuSuffix || 'STD',
+        }));
+        await this.client.from('product_variants').insert(variantRows);
+      }
+    }
+
     const { data: vars } = await this.client.from('product_variants').select('*').eq('product_id', id);
     return this.mapProduct(data, (vars ?? []) as Record<string, unknown>[]);
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    const { error } = await this.client.from('products').delete().eq('id', id);
+    if (error) throw new RepoError('Could not delete product.', 400);
   }
 
   async listAllBanners(): Promise<HeroBanner[]> {
@@ -1114,6 +1625,15 @@ class SupabaseRepository implements RozzorRepository {
       shippingPolicyNotice: String(data.shipping_policy_notice),
       returnPolicyNotice: String(data.return_policy_notice),
       paymentPolicyNotice: String(data.payment_policy_notice),
+      gpayMerchantPhone: String(data.gpay_merchant_phone ?? ''),
+      gpayMerchantName: String(data.gpay_merchant_name ?? 'ROZZOR'),
+      gpayUpiId: String(data.gpay_upi_id ?? ''),
+      shippingFeeInr: Number(data.shipping_fee_inr ?? 99),
+      freeShippingAboveInr: Number(data.free_shipping_above_inr ?? 1999),
+      estimatedDeliveryNote: String(data.estimated_delivery_note ?? '3–7 business days across India'),
+      ceoNotificationEmail: String(data.ceo_notification_email ?? ''),
+      managerNotificationEmail: String(data.manager_notification_email ?? ''),
+      reservationExpiryMinutes: Number(data.reservation_expiry_minutes ?? 30),
       updatedAt: String(data.updated_at),
     };
   }
@@ -1129,6 +1649,15 @@ class SupabaseRepository implements RozzorRepository {
     if (input.shippingPolicyNotice !== undefined) patch.shipping_policy_notice = input.shippingPolicyNotice;
     if (input.returnPolicyNotice !== undefined) patch.return_policy_notice = input.returnPolicyNotice;
     if (input.paymentPolicyNotice !== undefined) patch.payment_policy_notice = input.paymentPolicyNotice;
+    if (input.gpayMerchantPhone !== undefined) patch.gpay_merchant_phone = input.gpayMerchantPhone;
+    if (input.gpayMerchantName !== undefined) patch.gpay_merchant_name = input.gpayMerchantName;
+    if (input.gpayUpiId !== undefined) patch.gpay_upi_id = input.gpayUpiId;
+    if (input.shippingFeeInr !== undefined) patch.shipping_fee_inr = input.shippingFeeInr;
+    if (input.freeShippingAboveInr !== undefined) patch.free_shipping_above_inr = input.freeShippingAboveInr;
+    if (input.estimatedDeliveryNote !== undefined) patch.estimated_delivery_note = input.estimatedDeliveryNote;
+    if (input.ceoNotificationEmail !== undefined) patch.ceo_notification_email = input.ceoNotificationEmail;
+    if (input.managerNotificationEmail !== undefined) patch.manager_notification_email = input.managerNotificationEmail;
+    if (input.reservationExpiryMinutes !== undefined) patch.reservation_expiry_minutes = input.reservationExpiryMinutes;
 
     const { error } = await this.client.from('site_settings').upsert(patch);
     if (error) throw new RepoError('Could not save settings.', 500);
@@ -1183,6 +1712,19 @@ class DevPreviewRepository implements RozzorRepository {
 
   async getStorefront(): Promise<StorefrontPayload> {
     const livePromotions = this.promotions.filter((p) => isPromotionLive(p));
+    const popularityCounts: Record<string, number> = {};
+    for (const order of this.orders) {
+      if (order.status === 'cancelled') continue;
+      for (const item of order.items) {
+        if (item.productId) {
+          popularityCounts[item.productId] = (popularityCounts[item.productId] ?? 0) + item.quantity;
+        }
+      }
+    }
+    const [announcements, reviewSummaries] = await Promise.all([
+      listAnnouncements(true),
+      getReviewSummaries(),
+    ]);
     return {
       categories: [...this.categories].sort((a, b) => a.sortOrder - b.sortOrder),
       promotions: livePromotions,
@@ -1196,6 +1738,22 @@ class DevPreviewRepository implements RozzorRepository {
         .filter((c) => c.isActive)
         .sort((a, b) => a.sortOrder - b.sortOrder),
       products: this.products.filter((p) => p.status === 'active'),
+      announcements,
+      popularityCounts,
+      reviewSummaries,
+      shippingConfig: {
+        shippingFeeInr: this.settings.shippingFeeInr ?? 99,
+        freeShippingAboveInr: this.settings.freeShippingAboveInr ?? 1999,
+        estimatedDeliveryNote: this.settings.estimatedDeliveryNote ?? '3–7 business days across India',
+      },
+      paymentConfig: {
+        gpayEnabled: Boolean(this.settings.gpayMerchantPhone?.trim() || this.settings.gpayUpiId?.trim()),
+        gpayMerchantName: this.settings.gpayMerchantName || 'ROZZOR',
+        gpayMerchantPhoneConfigured: Boolean(this.settings.gpayMerchantPhone?.trim()),
+        gpayMerchantPhone: this.settings.gpayMerchantPhone || '',
+        gpayUpiId: this.settings.gpayUpiId || '',
+        codEnabled: true,
+      },
       settings: { ...this.settings },
       storageMode: this.mode,
     };
@@ -1300,6 +1858,20 @@ class DevPreviewRepository implements RozzorRepository {
     return next;
   }
 
+  async syncWishlist(userId: string, productIds: string[]): Promise<string[]> {
+    const current = this.wishlists.get(userId) ?? [];
+    const merged = Array.from(new Set([...current, ...productIds.filter(Boolean)]));
+    this.wishlists.set(userId, merged);
+    return merged;
+  }
+
+  async removeWishlistItem(userId: string, productId: string): Promise<string[]> {
+    const current = this.wishlists.get(userId) ?? [];
+    const next = current.filter((id) => id !== productId);
+    this.wishlists.set(userId, next);
+    return next;
+  }
+
   async createOrder(input: CreateOrderInput): Promise<{ order: Order; duplicate: boolean }> {
     const cleanKey = input.idempotencyKey.trim();
     if (cleanKey && this.idempotencyMap.has(cleanKey)) {
@@ -1308,25 +1880,36 @@ class DevPreviewRepository implements RozzorRepository {
       if (existing) return { order: existing, duplicate: true };
     }
 
+    const paymentMethod: PaymentMethod = input.paymentMethod === 'gpay' ? 'gpay' : 'cod';
     const livePromos = this.promotions.filter((p) => isPromotionLive(p));
     let subtotalInr = 0;
     let discountInr = 0;
     const verifiedItems: Order['items'] = [];
 
-    // Validate all stock first before deducting anything (atomic check)
+    // Validate AVAILABLE (stock - reserved) across all items first (atomic check)
     for (const raw of input.items) {
       const product = this.products.find((p) => p.id === raw.productId && p.status === 'active');
       if (!product) throw new RepoError('One or more products are no longer available.', 400);
       const variant = product.variants.find((v) => v.id === raw.variantId) ?? product.variants[0];
-      if (variant && variant.stockQuantity < raw.quantity) {
-        throw new RepoError(`Insufficient stock for ${product.name} (${variant.label}). Available: ${variant.stockQuantity}`, 400);
+      const availableVariantStock = variant
+        ? Math.max(0, variant.stockQuantity - (variant.reservedQuantity ?? 0))
+        : product.stockQuantity;
+      if (variant && availableVariantStock < raw.quantity) {
+        throw new RepoError(
+          `Insufficient available stock for ${product.name} (${variant.label}). Available: ${availableVariantStock}`,
+          400
+        );
       }
       if (product.stockQuantity < raw.quantity) {
         throw new RepoError(`Insufficient stock for ${product.name}. Available: ${product.stockQuantity}`, 400);
       }
     }
 
-    // Deduct stock & compute authoritative pricing
+    const now = new Date().toISOString();
+    const orderId = `ord-${crypto.randomUUID()}`;
+    const orderNumber = `RZR-${new Date().getFullYear().toString().slice(-2)}${Math.floor(10000 + Math.random() * 90000)}`;
+
+    // Apply pricing + either immediate COD deduction or GPay reservation
     for (const raw of input.items) {
       const product = this.products.find((p) => p.id === raw.productId)!;
       const variant = product.variants.find((v) => v.id === raw.variantId) ?? product.variants[0];
@@ -1334,16 +1917,53 @@ class DevPreviewRepository implements RozzorRepository {
       const lineTotal = unitPrice * raw.quantity;
       subtotalInr += lineTotal;
 
-      const resolved = resolveProductDiscount(unitPrice, product.categorySlug, livePromos);
+      const resolved = resolveEffectiveDiscount(unitPrice, product, livePromos);
       if (resolved) {
         discountInr += (unitPrice - resolved.discountedPriceInr) * raw.quantity;
       }
 
-      product.stockQuantity = Math.max(0, product.stockQuantity - raw.quantity);
-      if (variant) {
-        variant.stockQuantity = Math.max(0, variant.stockQuantity - raw.quantity);
+      if (paymentMethod === 'gpay') {
+        if (variant) {
+          variant.reservedQuantity = (variant.reservedQuantity ?? 0) + raw.quantity;
+          await logInventoryMovement({
+            productId: product.id,
+            variantId: variant.id,
+            productName: product.name,
+            variantLabel: variant.label,
+            actorId: input.customerId,
+            actorName: input.customerName,
+            movementType: 'reserve_gpay',
+            quantityDelta: 0,
+            stockBefore: variant.stockQuantity,
+            stockAfter: variant.stockQuantity,
+            reservedAfter: variant.reservedQuantity,
+            reason: `Reserved for Google Pay order ${orderNumber}`,
+            orderId,
+          });
+        }
+      } else {
+        const before = variant ? variant.stockQuantity : product.stockQuantity;
+        product.stockQuantity = Math.max(0, product.stockQuantity - raw.quantity);
+        if (variant) {
+          variant.stockQuantity = Math.max(0, variant.stockQuantity - raw.quantity);
+        }
+        await logInventoryMovement({
+          productId: product.id,
+          variantId: variant?.id ?? null,
+          productName: product.name,
+          variantLabel: variant ? variant.label : 'Standard',
+          actorId: input.customerId,
+          actorName: input.customerName,
+          movementType: 'sale_cod',
+          quantityDelta: -raw.quantity,
+          stockBefore: before,
+          stockAfter: variant ? variant.stockQuantity : product.stockQuantity,
+          reservedAfter: variant?.reservedQuantity ?? 0,
+          reason: `Cash on Delivery order ${orderNumber}`,
+          orderId,
+        });
       }
-      product.updatedAt = new Date().toISOString();
+      product.updatedAt = now;
 
       verifiedItems.push({
         productId: product.id,
@@ -1356,26 +1976,55 @@ class DevPreviewRepository implements RozzorRepository {
       });
     }
 
-    const totalInr = Math.max(0, subtotalInr - discountInr);
-    const now = new Date().toISOString();
+    const afterProductDiscount = Math.max(0, subtotalInr - discountInr);
+    const couponDiscountInr = Math.min(Math.max(0, Math.round(input.couponDiscountInr ?? 0)), afterProductDiscount);
+    const afterAllDiscounts = Math.max(0, afterProductDiscount - couponDiscountInr);
+    const shippingFeeInr = computeShippingFee(afterAllDiscounts, {
+      shippingFeeInr: this.settings.shippingFeeInr ?? 99,
+      freeShippingAboveInr: this.settings.freeShippingAboveInr ?? 1999,
+      estimatedDeliveryNote: this.settings.estimatedDeliveryNote ?? '3–7 business days across India',
+    });
+    const totalInr = afterAllDiscounts + shippingFeeInr;
+    const expiryMinutes = Math.max(10, this.settings.reservationExpiryMinutes ?? 30);
+    const reservationExpiresAt =
+      paymentMethod === 'gpay' ? new Date(Date.now() + expiryMinutes * 60 * 1000).toISOString() : null;
+
     const order: Order = {
-      id: `ord-${crypto.randomUUID()}`,
-      orderNumber: `RZR-DEMO-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: orderId,
+      orderNumber,
       customerId: input.customerId,
       customerName: input.customerName,
       customerEmail: input.customerEmail.toLowerCase(),
       customerPhone: input.customerPhone,
       shippingAddress: input.shippingAddress,
       channel: 'online',
-      status: 'pending_confirmation',
-      paymentStatus: 'not_charged_demo',
+      status: 'order_placed',
+      paymentMethod,
+      paymentStatus: 'pending',
       items: verifiedItems,
       subtotalInr,
       discountInr,
+      couponCode: input.couponCode ?? null,
+      couponDiscountInr,
+      shippingFeeInr,
       totalInr,
       notes: input.notes,
       fulfillmentNote: '',
-      isPlaceholder: true,
+      inventoryState: paymentMethod === 'gpay' ? 'reserved' : 'deducted',
+      reservationExpiresAt,
+      paymentReference: '',
+      statusTimeline: [
+        {
+          status: 'order_placed',
+          note:
+            paymentMethod === 'gpay'
+              ? `Order placed. Stock reserved awaiting Google Pay payment verification.`
+              : `Order placed with Cash on Delivery. Stock deducted cleanly.`,
+          actor: input.customerName,
+          timestamp: now,
+        },
+      ],
+      isPlaceholder: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -1383,6 +2032,14 @@ class DevPreviewRepository implements RozzorRepository {
     this.orders.unshift(order);
     if (cleanKey) this.idempotencyMap.set(cleanKey, order.id);
     if (input.customerId) this.carts.set(input.customerId, []);
+    await recordPayment({
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      method: paymentMethod,
+      status: 'pending',
+      amountInr: order.totalInr,
+      merchantPhone: paymentMethod === 'gpay' ? this.settings.gpayMerchantPhone || '' : '',
+    });
     return { order, duplicate: false };
   }
 
@@ -1397,20 +2054,233 @@ class DevPreviewRepository implements RozzorRepository {
     return [...this.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  async updateOrder(id: string, input: { status?: OrderStatus; fulfillmentNote?: string }): Promise<Order> {
+  async updateOrder(id: string, input: UpdateOrderInput): Promise<Order> {
     const order = this.orders.find((o) => o.id === id);
     if (!order) throw new RepoError('Order not found.', 404);
     if (input.status !== undefined) order.status = input.status;
+    if (input.paymentStatus !== undefined) order.paymentStatus = input.paymentStatus;
     if (input.fulfillmentNote !== undefined) order.fulfillmentNote = input.fulfillmentNote;
+    if (input.trackingCarrier !== undefined) order.trackingCarrier = input.trackingCarrier;
+    if (input.trackingNumber !== undefined) order.trackingNumber = input.trackingNumber;
+    if (input.trackingUrl !== undefined) order.trackingUrl = input.trackingUrl;
+    if (input.inventoryState !== undefined) order.inventoryState = input.inventoryState;
+    if (input.reservationExpiresAt !== undefined) order.reservationExpiresAt = input.reservationExpiresAt;
+    if (input.paymentReference !== undefined) order.paymentReference = input.paymentReference;
+    if (input.paymentVerifiedBy !== undefined) order.paymentVerifiedBy = input.paymentVerifiedBy;
+    if (input.paymentVerifiedAt !== undefined) order.paymentVerifiedAt = input.paymentVerifiedAt;
+    if (input.cancelledReason !== undefined) order.cancelledReason = input.cancelledReason;
+    if (input.cancelledAt !== undefined) order.cancelledAt = input.cancelledAt;
+    if (input.timelineEntry) {
+      order.statusTimeline = [...(order.statusTimeline ?? []), input.timelineEntry];
+    }
     order.updatedAt = new Date().toISOString();
     return order;
+  }
+
+  async confirmOrderReservation(orderId: string, actorName: string, actorId?: string): Promise<Order> {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new RepoError('Order not found.', 404);
+    if (order.inventoryState === 'deducted') return order;
+    for (const item of order.items) {
+      const product = this.products.find((p) => p.id === item.productId);
+      if (!product) continue;
+      const variant = product.variants.find((v) => v.id === item.variantId) ?? product.variants[0];
+      const before = variant ? variant.stockQuantity : product.stockQuantity;
+      product.stockQuantity = Math.max(0, product.stockQuantity - item.quantity);
+      if (variant) {
+        variant.stockQuantity = Math.max(0, variant.stockQuantity - item.quantity);
+        variant.reservedQuantity = Math.max(0, (variant.reservedQuantity ?? 0) - item.quantity);
+      }
+      product.updatedAt = new Date().toISOString();
+      await logInventoryMovement({
+        productId: product.id,
+        variantId: variant?.id ?? null,
+        productName: product.name,
+        variantLabel: variant?.label ?? item.variantLabel,
+        actorId,
+        actorName,
+        movementType: 'confirm_gpay',
+        quantityDelta: -item.quantity,
+        stockBefore: before,
+        stockAfter: variant ? variant.stockQuantity : product.stockQuantity,
+        reservedAfter: variant?.reservedQuantity ?? 0,
+        reason: `Google Pay payment verified for ${order.orderNumber}`,
+        orderId: order.id,
+      });
+    }
+    return this.updateOrder(orderId, {
+      inventoryState: 'deducted',
+      reservationExpiresAt: null,
+      paymentStatus: 'paid',
+      paymentVerifiedBy: actorName,
+      paymentVerifiedAt: new Date().toISOString(),
+    });
+  }
+
+  async releaseOrderReservation(orderId: string, actorName: string, reason: string, actorId?: string): Promise<Order> {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new RepoError('Order not found.', 404);
+    if (order.inventoryState !== 'reserved') return order;
+    for (const item of order.items) {
+      const product = this.products.find((p) => p.id === item.productId);
+      if (!product) continue;
+      const variant = product.variants.find((v) => v.id === item.variantId) ?? product.variants[0];
+      if (variant) {
+        variant.reservedQuantity = Math.max(0, (variant.reservedQuantity ?? 0) - item.quantity);
+        await logInventoryMovement({
+          productId: product.id,
+          variantId: variant.id,
+          productName: product.name,
+          variantLabel: variant.label,
+          actorId,
+          actorName,
+          movementType: 'release_gpay',
+          quantityDelta: 0,
+          stockBefore: variant.stockQuantity,
+          stockAfter: variant.stockQuantity,
+          reservedAfter: variant.reservedQuantity,
+          reason,
+          orderId: order.id,
+        });
+      }
+    }
+    return this.updateOrder(orderId, {
+      inventoryState: 'released',
+      reservationExpiresAt: null,
+    });
+  }
+
+  async restockOrderItems(
+    orderId: string,
+    actorName: string,
+    reason: string,
+    movementType: 'cancel_restock' | 'return_restock',
+    actorId?: string
+  ): Promise<Order> {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new RepoError('Order not found.', 404);
+    if (order.inventoryState === 'reserved') {
+      return this.releaseOrderReservation(orderId, actorName, reason, actorId);
+    }
+    if (order.inventoryState === 'restocked' || order.inventoryState === 'released') return order;
+    for (const item of order.items) {
+      const product = this.products.find((p) => p.id === item.productId);
+      if (!product) continue;
+      const variant = product.variants.find((v) => v.id === item.variantId) ?? product.variants[0];
+      const before = variant ? variant.stockQuantity : product.stockQuantity;
+      product.stockQuantity += item.quantity;
+      if (variant) {
+        variant.stockQuantity += item.quantity;
+      }
+      product.updatedAt = new Date().toISOString();
+      await logInventoryMovement({
+        productId: product.id,
+        variantId: variant?.id ?? null,
+        productName: product.name,
+        variantLabel: variant?.label ?? item.variantLabel,
+        actorId,
+        actorName,
+        movementType,
+        quantityDelta: item.quantity,
+        stockBefore: before,
+        stockAfter: variant ? variant.stockQuantity : product.stockQuantity,
+        reservedAfter: variant?.reservedQuantity ?? 0,
+        reason,
+        orderId: order.id,
+      });
+    }
+    return this.updateOrder(orderId, { inventoryState: 'restocked' });
+  }
+
+  async adjustVariantStock(input: {
+    productId: string;
+    variantId: string;
+    delta: number;
+    reason: string;
+    actorName: string;
+    actorId?: string;
+  }): Promise<Product> {
+    const product = this.products.find((p) => p.id === input.productId);
+    if (!product) throw new RepoError('Product not found.', 404);
+    const variant = product.variants.find((v) => v.id === input.variantId);
+    if (!variant) throw new RepoError('Variant not found.', 404);
+    const before = variant.stockQuantity;
+    const reserved = variant.reservedQuantity ?? 0;
+    const after = before + input.delta;
+    if (after < reserved) {
+      throw new RepoError(`Stock cannot drop below reserved quantity (${reserved}).`, 400);
+    }
+    variant.stockQuantity = after;
+    product.stockQuantity = Math.max(0, product.stockQuantity + input.delta);
+    product.updatedAt = new Date().toISOString();
+    await logInventoryMovement({
+      productId: product.id,
+      variantId: variant.id,
+      productName: product.name,
+      variantLabel: variant.label,
+      actorId: input.actorId,
+      actorName: input.actorName,
+      movementType: 'manual_adjust',
+      quantityDelta: input.delta,
+      stockBefore: before,
+      stockAfter: after,
+      reservedAfter: reserved,
+      reason: input.reason,
+    });
+    return product;
+  }
+
+  async expireStaleReservations(): Promise<number> {
+    const now = Date.now();
+    let count = 0;
+    for (const o of this.orders) {
+      if (
+        o.paymentMethod === 'gpay' &&
+        o.inventoryState === 'reserved' &&
+        o.paymentStatus === 'pending' &&
+        o.reservationExpiresAt &&
+        new Date(o.reservationExpiresAt).getTime() < now
+      ) {
+        await this.releaseOrderReservation(o.id, 'System', 'Google Pay reservation window expired.');
+        await this.updateOrder(o.id, {
+          status: 'cancelled',
+          paymentStatus: 'cancelled',
+          cancelledReason: 'Payment window expired automatically.',
+          cancelledAt: new Date().toISOString(),
+          timelineEntry: {
+            status: 'cancelled',
+            note: 'Payment reservation expired and stock was released.',
+            actor: 'System',
+            timestamp: new Date().toISOString(),
+          },
+        });
+        count += 1;
+      }
+    }
+    return count;
   }
 
   async listAllProducts(): Promise<Product[]> {
     return [...this.products];
   }
 
-  async createProduct(input: Omit<Product, 'id' | 'slug' | 'updatedAt' | 'isPlaceholder' | 'images' | 'specifications' | 'variants' | 'status' | 'lowStockThreshold'> & { imageUrl?: string }): Promise<Product> {
+  async createProduct(
+    input: Omit<
+      Product,
+      'id' | 'slug' | 'updatedAt' | 'isPlaceholder' | 'images' | 'specifications' | 'variants' | 'status' | 'lowStockThreshold'
+    > & {
+      imageUrl?: string;
+      images?: string[];
+      lowStockThreshold?: number;
+      status?: ProductStatus;
+      variants?: Product['variants'];
+      specifications?: Product['specifications'];
+    }
+  ): Promise<Product> {
+    const imageList =
+      input.images && input.images.length > 0
+        ? input.images
+        : [input.imageUrl || CATEGORY_IMAGE_FALLBACK[input.categorySlug]];
     const product: Product = {
       id: `prod-${crypto.randomUUID()}`,
       slug: `${slugify(input.name)}-${Math.floor(100 + Math.random() * 900)}`,
@@ -1420,43 +2290,93 @@ class DevPreviewRepository implements RozzorRepository {
       categorySlug: input.categorySlug,
       subcategory: input.subcategory,
       basePriceInr: input.basePriceInr,
+      discountPriceInr: input.discountPriceInr ?? null,
       unitLabel: input.unitLabel,
       stockQuantity: input.stockQuantity,
-      lowStockThreshold: 10,
-      status: 'active',
+      lowStockThreshold: input.lowStockThreshold ?? 10,
+      status: input.status ?? 'active',
       isFeatured: input.isFeatured,
       isNewArrival: input.isNewArrival,
       isPopular: input.isPopular,
-      images: [input.imageUrl || CATEGORY_IMAGE_FALLBACK[input.categorySlug]],
-      specifications: [{ label: 'Category', value: input.subcategory }],
-      variants: [
-        {
-          id: `var-${crypto.randomUUID()}`,
-          label: 'Standard Option',
-          size: 'Standard',
-          colorName: 'Navy',
-          colorHex: '#0F2544',
-          fabricDetail: input.subcategory,
-          priceInr: input.basePriceInr,
-          stockQuantity: input.stockQuantity,
-          skuSuffix: 'STD',
-        },
-      ],
-      isPlaceholder: true,
+      images: imageList,
+      specifications:
+        input.specifications && input.specifications.length > 0
+          ? input.specifications
+          : [{ label: 'Category', value: input.subcategory }],
+      variants:
+        input.variants && input.variants.length > 0
+          ? input.variants.map((v) => ({
+              ...v,
+              id: v.id || `var-${crypto.randomUUID()}`,
+            }))
+          : [
+              {
+                id: `var-${crypto.randomUUID()}`,
+                label: 'Standard Option',
+                size: 'Standard',
+                colorName: 'Jet Black',
+                colorHex: '#111111',
+                fabricDetail: input.subcategory,
+                priceInr: input.basePriceInr,
+                stockQuantity: input.stockQuantity,
+                skuSuffix: 'STD',
+              },
+            ],
+      isPlaceholder: false,
       updatedAt: new Date().toISOString(),
     };
     this.products.unshift(product);
     return product;
   }
 
-  async updateProduct(id: string, input: Partial<Pick<Product, 'name' | 'basePriceInr' | 'stockQuantity' | 'isFeatured' | 'isNewArrival' | 'isPopular' | 'status'>>): Promise<Product> {
+  async updateProduct(
+    id: string,
+    input: Partial<
+      Pick<
+        Product,
+        | 'name'
+        | 'sku'
+        | 'categorySlug'
+        | 'subcategory'
+        | 'description'
+        | 'unitLabel'
+        | 'basePriceInr'
+        | 'discountPriceInr'
+        | 'stockQuantity'
+        | 'lowStockThreshold'
+        | 'isFeatured'
+        | 'isNewArrival'
+        | 'isPopular'
+        | 'status'
+        | 'images'
+        | 'variants'
+        | 'specifications'
+      >
+    >
+  ): Promise<Product> {
     const product = this.products.find((p) => p.id === id);
     if (!product) throw new RepoError('Product not found.', 404);
     Object.assign(product, input, { updatedAt: new Date().toISOString() });
-    if (input.basePriceInr !== undefined && product.variants[0]) {
+    if (input.variants !== undefined) {
+      product.variants = input.variants.map((v) => ({
+        ...v,
+        id: v.id || `var-${crypto.randomUUID()}`,
+      }));
+    } else if (input.basePriceInr !== undefined && product.variants[0]) {
       product.variants[0].priceInr = input.basePriceInr;
     }
     return product;
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    const idx = this.products.findIndex((p) => p.id === id);
+    if (idx === -1) throw new RepoError('Product not found.', 404);
+    this.products.splice(idx, 1);
+    // Clean orphaned wishlist entries
+    for (const [uid, items] of this.wishlists.entries()) {
+      const next = items.filter((pid) => pid !== id);
+      if (next.length !== items.length) this.wishlists.set(uid, next);
+    }
   }
 
   async listAllBanners(): Promise<HeroBanner[]> {

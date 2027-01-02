@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Layers, Moon, ShoppingBag, Sparkles, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Layers, Moon, ShoppingCart, Sparkles, Sun, X } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { formatInr } from '../shared/types.ts';
 import { RozzorShirtCrest } from './RozzorBrandMark.tsx';
-import blackHoodieModelImg from '../assets/images/rozzor_model_black_hoodie_1798792104041.jpg';
-import whiteHoodieModelImg from '../assets/images/rozzor_model_white_hoodie_1798792104013.jpg';
-import formalsModelImg from '../assets/images/rozzor_model_formals_1798810904009.jpg';
-import casualsModelImg from '../assets/images/rozzor_model_casuals_1798810903993.jpg';
-import summerModelImg from '../assets/images/rozzor_model_summer_1798810904886.jpg';
-import shortsModelImg from '../assets/images/rozzor_model_shorts_1798810906747.jpg';
+import hoodieDarkImg from '../assets/images/cutouts/hoodie_dark.png';
+import hoodieLightImg from '../assets/images/cutouts/hoodie_light.png';
+import formalsDarkImg from '../assets/images/cutouts/formals_dark.png';
+import formalsLightImg from '../assets/images/cutouts/formals_light.png';
+import casualsDarkImg from '../assets/images/cutouts/casuals_dark.png';
+import casualsLightImg from '../assets/images/cutouts/casuals_light.png';
+import summerDarkImg from '../assets/images/cutouts/summer_dark.png';
+import summerLightImg from '../assets/images/cutouts/summer_light.png';
+import shortsDarkImg from '../assets/images/cutouts/shorts_dark.png';
+import shortsLightImg from '../assets/images/cutouts/shorts_light.png';
 
 export type OutfitPresetKey = 'formals' | 'casuals' | 'hoodie' | 'summer' | 'shorts';
 type GarmentSlotKey = 'top' | 'bottom';
@@ -30,8 +34,8 @@ interface OutfitPreset {
   key: OutfitPresetKey;
   shortLabel: string;
   title: string;
-  subtitle: string;
-  getImage: (isDark: boolean) => string;
+  darkImage: string;
+  lightImage: string;
   top: GarmentPieceSpec;
   bottom: GarmentPieceSpec;
 }
@@ -41,8 +45,8 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     key: 'formals',
     shortLabel: 'Formals',
     title: 'Formals · Two-Piece Suiting',
-    subtitle: 'Charcoal wool-blend blazer with crisp white Giza poplin shirt & pressed trousers',
-    getImage: () => formalsModelImg,
+    darkImage: formalsDarkImg,
+    lightImage: formalsLightImg,
     top: {
       sku: 'RZR-FM-320',
       label: 'Tailored Blazer',
@@ -71,9 +75,9 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
   casuals: {
     key: 'casuals',
     shortLabel: 'Casuals',
-    title: 'Casuals · Overshirt & Selvedge',
-    subtitle: 'Brushed slate overshirt over heavyweight crew tee & dark raw denim',
-    getImage: () => casualsModelImg,
+    title: 'Casuals · Overshirt & Trousers',
+    darkImage: casualsDarkImg,
+    lightImage: casualsLightImg,
     top: {
       sku: 'RZR-CS-290',
       label: 'Overshirt',
@@ -88,12 +92,12 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     },
     bottom: {
       sku: 'RZR-DN-380',
-      label: 'Denim',
-      name: 'ROZZOR Tapered Dark Denim Jean',
+      label: 'Trousers',
+      name: 'ROZZOR Tapered Twill Trouser',
       category: 'Everyday Bottoms',
       priceInr: 2490,
-      fabric: '99% Organic Indigo Cotton · 1% Comfort Elastane',
-      gsm: '12.5 oz Raw-Wash Denim',
+      fabric: '99% Organic Combed Cotton · 1% Comfort Elastane',
+      gsm: '310 GSM Compact Twill',
       weave: 'Reinforced bar-tack rivets · Matte gunmetal shank',
       sizes: ['28', '30', '32', '34', '36'],
       catalogQuery: '/catalog?category=readymade-garments',
@@ -103,8 +107,8 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     key: 'hoodie',
     shortLabel: 'Hoodie',
     title: 'Hoodie & Cargo · Theme Inverted',
-    subtitle: 'Inverts automatically between Jet Black + White Cargo and Crisp White + Black Cargo',
-    getImage: (isDark) => (isDark ? blackHoodieModelImg : whiteHoodieModelImg),
+    darkImage: hoodieDarkImg,
+    lightImage: hoodieLightImg,
     top: {
       sku: 'RZR-HD-420',
       label: 'Hoodie',
@@ -134,8 +138,8 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     key: 'summer',
     shortLabel: 'Summer',
     title: 'Summer · Breathable Linen Set',
-    subtitle: 'Open resort-collar off-white linen shirt paired with sand cotton chinos',
-    getImage: () => summerModelImg,
+    darkImage: summerDarkImg,
+    lightImage: summerLightImg,
     top: {
       sku: 'RZR-SM-165',
       label: 'Linen Shirt',
@@ -151,7 +155,7 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     bottom: {
       sku: 'RZR-CH-240',
       label: 'Chino',
-      name: 'ROZZOR Stone Cotton-Linen Chino',
+      name: 'ROZZOR Pleated Linen Chino',
       category: 'Summer Trousers',
       priceInr: 2090,
       fabric: '75% Combed Cotton · 25% Linen Twill',
@@ -165,8 +169,8 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     key: 'shorts',
     shortLabel: 'Shorts',
     title: 'Shorts · Heavyweight Off-Duty',
-    subtitle: '300 GSM slate boxy crew tee paired with matte black chino utility shorts',
-    getImage: () => shortsModelImg,
+    darkImage: shortsDarkImg,
+    lightImage: shortsLightImg,
     top: {
       sku: 'RZR-TE-300',
       label: 'Boxy Tee',
@@ -182,12 +186,12 @@ const OUTFIT_PRESETS: Record<OutfitPresetKey, OutfitPreset> = {
     bottom: {
       sku: 'RZR-SH-285',
       label: 'Shorts',
-      name: 'ROZZOR Tailored Knee-Cut Shorts',
+      name: 'ROZZOR Utility Cargo Shorts',
       category: 'Off-Duty Bottoms',
       priceInr: 1590,
       fabric: '100% Ripstop-Reinforced Cotton Twill',
       gsm: '285 GSM Structured Twill',
-      weave: 'Clean above-knee length · Deep phone welt pocket',
+      weave: 'Clean knee-cut length · Buckle strap cargo pockets',
       sizes: ['28', '30', '32', '34', '36'],
       catalogQuery: '/catalog?category=readymade-garments',
     },
@@ -201,17 +205,50 @@ interface InteractiveOutfitFigureProps {
   className?: string;
 }
 
-const CHARACTER_FEATHER_MASK = {
-  WebkitMaskImage: 'radial-gradient(ellipse 84% 94% at 50% 52%, #000 58%, transparent 97%)',
-  maskImage: 'radial-gradient(ellipse 84% 94% at 50% 52%, #000 58%, transparent 97%)',
-} as const;
+function DualThemeStandingFigure({
+  preset,
+  isDark,
+  alt,
+  className = '',
+}: {
+  preset: OutfitPreset;
+  isDark: boolean;
+  alt: string;
+  className?: string;
+}) {
+  return (
+    <div className={`relative h-full w-full ${className}`}>
+      <img
+        src={preset.darkImage}
+        alt={alt}
+        draggable={false}
+        className={`h-full w-full object-contain object-bottom transition-opacity duration-300 select-none ${
+          isDark
+            ? 'opacity-100 drop-shadow-[0_18px_28px_rgba(0,0,0,0.72)]'
+            : 'pointer-events-none absolute inset-0 opacity-0'
+        }`}
+      />
+      <img
+        src={preset.lightImage}
+        alt={alt}
+        draggable={false}
+        className={`h-full w-full object-contain object-bottom transition-opacity duration-300 select-none ${
+          !isDark
+            ? 'opacity-100 drop-shadow-[0_18px_28px_rgba(15,15,20,0.22)]'
+            : 'pointer-events-none absolute inset-0 opacity-0'
+        }`}
+      />
+    </div>
+  );
+}
 
 /**
- * Interactive 5-Character Animated Runway Stage:
- * - Click inside stage -> hero character sprints smoothly to center stage, and 4 animated
- *   companion figures stride out cleanly (2 left, 2 right) with no boxy cards—just floating
- *   characters with floor contact shadows and gentle breathing motion.
- * - Price tags are positioned cleanly at torso-side & hip-side height—never covering his face.
+ * Interactive 5-Character Standing Runway Stage:
+ * - Every single outfit (Formals, Casuals, Hoodie, Summer, Shorts) uses true transparent PNG
+ *   full-body standing renders (head to sneakers) with ZERO rectangular background box.
+ * - Every single outfit seamlessly inverts clothing colorways when Dark/Light theme flips.
+ * - Clicking any figure or stage area sprints the chosen outfit to center and fans out all 5.
+ * - Price tags sit strictly at lower torso and mid-thigh—never covering the face.
  */
 export function InteractiveOutfitFigure({
   compact = false,
@@ -237,7 +274,6 @@ export function InteractiveOutfitFigure({
   const activeOutfit = OUTFIT_PRESETS[activeOutfitKey];
   const activeSpec = selectedPiece ? activeOutfit[selectedPiece] : null;
 
-  // Always arrange 2 figures left + 1 active center + 2 figures right (5 animated figures total)
   const otherKeys = ALL_LOOK_KEYS.filter((k) => k !== activeOutfitKey);
   const leftKeys = otherKeys.slice(0, 2);
   const rightKeys = otherKeys.slice(2, 4);
@@ -257,7 +293,7 @@ export function InteractiveOutfitFigure({
     sprintTimerRef.current = window.setTimeout(() => {
       setSprinting(false);
       setExpanded(true);
-    }, 460);
+    }, 440);
   };
 
   const openPiece = (slot: GarmentSlotKey) => {
@@ -273,17 +309,17 @@ export function InteractiveOutfitFigure({
     <div
       className={`rozzor-squircle relative flex flex-col justify-between overflow-hidden border transition-colors duration-300 ${
         isDark
-          ? 'border-charcoal-light bg-[#070709] text-platinum shadow-[0_28px_64px_-20px_rgba(0,0,0,0.92)]'
-          : 'border-charcoal bg-[#e8eaee] text-platinum shadow-[0_28px_64px_-24px_rgba(13,13,13,0.22)]'
+          ? 'border-charcoal-light bg-gradient-to-b from-[#0b0b0e] via-[#0d0d11] to-[#17171c] text-platinum shadow-[0_28px_64px_-20px_rgba(0,0,0,0.92)]'
+          : 'border-charcoal bg-gradient-to-b from-[#f7f7f9] via-[#f1f2f5] to-[#e4e6ec] text-platinum shadow-[0_28px_64px_-24px_rgba(13,13,13,0.18)]'
       } ${className}`}
     >
-      {/* Subtle Spotlight Backdrop */}
+      {/* Subtle Top Spotlight Glow */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-0 h-[72%] ${
+        className={`pointer-events-none absolute inset-x-0 top-0 h-[76%] ${
           isDark
-            ? 'bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.06)_0%,transparent_72%)]'
-            : 'bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.85)_0%,transparent_72%)]'
+            ? 'bg-[radial-gradient(ellipse_at_50%_28%,rgba(255,255,255,0.08)_0%,transparent_68%)]'
+            : 'bg-[radial-gradient(ellipse_at_50%_28%,rgba(255,255,255,0.95)_0%,transparent_68%)]'
         }`}
       />
 
@@ -295,7 +331,7 @@ export function InteractiveOutfitFigure({
           </p>
           {!expanded && (
             <p className="text-[11px] text-silver-dim">
-              Tap anywhere inside stage to sprint center &amp; line up all 5 animated outfits
+              All 5 standing figures invert with theme · Tap stage to line up all looks
             </p>
           )}
         </div>
@@ -317,7 +353,7 @@ export function InteractiveOutfitFigure({
             type="button"
             onClick={toggleTheme}
             className="rozzor-glass-btn rozzor-squircle-sm inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold cursor-pointer"
-            title="Invert theme & hoodie colorway"
+            title="Invert theme & all 5 outfit colorways"
           >
             {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             <span>Invert</span>
@@ -325,7 +361,7 @@ export function InteractiveOutfitFigure({
         </div>
       </div>
 
-      {/* Main Borderless Runway Stage: Animated Figures (NO rectangular boxes/cards) */}
+      {/* Main Transparent Standing Character Runway (NO photo boxes or rectangular frames) */}
       <div
         onClick={() => {
           if (!expanded && !sprinting) {
@@ -340,172 +376,186 @@ export function InteractiveOutfitFigure({
             triggerSprintAndFocus();
           }
         }}
-        aria-label={!expanded ? 'Click character stage to sprint to center and animate 5 menswear outfits' : undefined}
-        className={`relative mx-auto flex w-full items-end justify-center overflow-hidden px-2 pt-2 ${
+        aria-label={!expanded ? 'Click character stage to sprint to center and reveal all 5 standing outfits' : undefined}
+        className={`relative mx-auto flex w-full items-end justify-center overflow-hidden px-1 pb-2 pt-3 ${
           !expanded ? 'cursor-pointer' : ''
-        } ${compact ? 'h-[400px] sm:h-[465px]' : 'min-h-[455px] flex-1 sm:min-h-[545px]'}`}
+        } ${compact ? 'h-[430px] sm:h-[490px]' : 'min-h-[480px] flex-1 sm:min-h-[560px]'}`}
       >
-        {/* Horizon Runway Stage Line + Soft Glow Shadow */}
+        {/* Realistic Floor Horizon & Elliptical Contact Shadow */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute bottom-3 left-1/2 h-9 w-[86%] -translate-x-1/2 rounded-full blur-2xl ${
-            isDark ? 'bg-white/10' : 'bg-black/15'
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-16 ${
+            isDark
+              ? 'bg-gradient-to-t from-black/55 via-white/[0.03] to-transparent border-t border-white/[0.06]'
+              : 'bg-gradient-to-t from-black/[0.09] via-black/[0.02] to-transparent border-t border-black/[0.06]'
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-4 left-1/2 h-5 w-[86%] -translate-x-1/2 rounded-full blur-xl ${
+            isDark ? 'bg-black/85' : 'bg-black/25'
           }`}
         />
 
-        {/* Animated 5-Figure Formation: 2 striding Left + Center Sprint Lead + 2 striding Right */}
-        <div className="relative z-10 flex h-full w-full items-end justify-center">
-          {/* LEFT 2 ANIMATED FIGURES (Borderless cutouts striding into formation) */}
-          {expanded && (
-            <div className="flex h-[74%] items-end -space-x-4 sm:-space-x-3 mr-1 sm:mr-2">
-              {leftKeys.map((k, idx) => {
-                const preset = OUTFIT_PRESETS[k];
-                const isFar = idx === 0;
-                return (
+        {/* Standing 5-Figure Perspective V-Formation: All 5 figures cleanly visible at every width */}
+        <div className="relative z-10 h-full w-full">
+          {/* LEFT 2 STANDING FIGURES (Outer Left + Inner Left) */}
+          {expanded &&
+            leftKeys.map((k, idx) => {
+              const preset = OUTFIT_PRESETS[k];
+              const isFar = idx === 0;
+              return (
+                <div
+                  key={k}
+                  className={`pointer-events-none absolute -translate-x-1/2 transition-all duration-300 hover:z-40 ${
+                    isFar
+                      ? 'bottom-10 left-[12.5%] z-10 h-[59%] w-[24%] sm:bottom-11 sm:left-[12%] sm:h-[66%] sm:w-[20%]'
+                      : 'bottom-8 left-[30%] z-20 h-[72%] w-[28%] sm:bottom-9 sm:left-[30%] sm:h-[78%] sm:w-[24%]'
+                  }`}
+                >
                   <button
-                    key={k}
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       triggerSprintAndFocus(k);
                     }}
-                    style={{
-                      animationDelay: `${idx * 90}ms`,
-                    }}
-                    className={`rozzor-stride-left group relative flex h-full flex-col items-center justify-end transition-transform duration-300 hover:-translate-y-2 hover:scale-105 cursor-pointer ${
-                      isFar
-                        ? 'w-[76px] opacity-80 sm:w-[104px] z-0'
-                        : 'w-[86px] opacity-95 sm:w-[116px] z-10'
+                    style={{ animationDelay: `${idx * 80}ms` }}
+                    className={`pointer-events-auto rozzor-stride-left group relative flex h-full w-full flex-col items-center justify-end transition-transform duration-300 hover:-translate-y-2 hover:scale-[1.06] cursor-pointer ${
+                      isFar ? 'opacity-90 hover:opacity-100' : 'opacity-95 hover:opacity-100'
                     }`}
-                    title={`Sprint ${preset.shortLabel} to center`}
+                    title={`Switch to ${preset.shortLabel}`}
+                    aria-label={`Switch center outfit to ${preset.shortLabel}`}
                   >
-                    <img
-                      src={preset.getImage(isDark)}
-                      alt={`ROZZOR animated figure in ${preset.shortLabel}`}
-                      style={CHARACTER_FEATHER_MASK}
-                      className={`h-[92%] w-full object-contain object-bottom contrast-[1.08] saturate-[0.98] drop-shadow-[0_12px_18px_rgba(0,0,0,0.55)] ${
-                        isDark ? 'mix-blend-lighten' : ''
-                      }`}
+                    <DualThemeStandingFigure
+                      preset={preset}
+                      isDark={isDark}
+                      alt={`ROZZOR standing figure in ${preset.shortLabel}`}
+                      className="h-full w-full"
                     />
-                    <span className="mt-0.5 rounded-full bg-jet/80 px-2 py-0.5 font-mono-tabular text-[9px] font-semibold uppercase tracking-wider text-silver backdrop-blur-sm transition-colors group-hover:text-platinum">
+                    <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-jet/90 px-2 py-0.5 font-mono-tabular text-[9px] font-semibold uppercase tracking-wider text-silver backdrop-blur-sm transition-colors group-hover:text-platinum">
                       {preset.shortLabel}
                     </span>
                   </button>
-                );
-              })}
-            </div>
-          )}
+                </div>
+              );
+            })}
 
-          {/* CENTER SPRINTING LEAD FIGURE */}
+          {/* CENTER STANDING LEAD FIGURE */}
           <div
-            className={`relative z-20 h-full shrink-0 select-none transition-all duration-500 ${
-              expanded ? 'w-[205px] sm:w-[270px]' : 'w-[295px] -translate-x-5 sm:w-[350px] sm:-translate-x-8'
-            } ${sprinting ? 'rozzor-sprint-center' : 'rozzor-figure-float'}`}
+            className={`absolute left-1/2 z-30 -translate-x-1/2 transition-all duration-500 ${
+              expanded
+                ? 'bottom-7 h-[86%] w-[34%] sm:bottom-7 sm:h-[90%] sm:w-[28%]'
+                : 'bottom-3 h-[96%] w-[78%] max-w-[330px]'
+            }`}
           >
-            {activeOutfitKey === 'hoodie' ? (
-              <>
-                <img
-                  src={blackHoodieModelImg}
-                  alt="ROZZOR character in black hoodie and white utility cargo pants"
-                  style={CHARACTER_FEATHER_MASK}
-                  className={`h-full w-full object-contain object-bottom contrast-[1.08] saturate-[0.98] transition-opacity duration-300 ${
-                    isDark ? 'opacity-100 mix-blend-lighten' : 'opacity-0 pointer-events-none absolute inset-0'
-                  }`}
-                />
-                <img
-                  src={whiteHoodieModelImg}
-                  alt="ROZZOR character in white hoodie and black utility cargo pants"
-                  style={CHARACTER_FEATHER_MASK}
-                  className={`h-full w-full object-contain object-bottom contrast-[1.08] saturate-[0.98] transition-opacity duration-300 ${
-                    !isDark ? 'opacity-100' : 'opacity-0 pointer-events-none absolute inset-0'
-                  }`}
-                />
-              </>
-            ) : (
-              <img
-                src={activeOutfit.getImage(isDark)}
-                alt={`ROZZOR character wearing ${activeOutfit.title}`}
-                style={CHARACTER_FEATHER_MASK}
-                className={`h-full w-full object-contain object-bottom contrast-[1.08] saturate-[0.98] ${
-                  isDark ? 'mix-blend-lighten' : ''
-                }`}
+            <div
+              className={`relative h-full w-full select-none ${
+                sprinting ? 'rozzor-sprint-center' : 'rozzor-figure-float'
+              }`}
+            >
+              <DualThemeStandingFigure
+                preset={activeOutfit}
+                isDark={isDark}
+                alt={`ROZZOR standing figure wearing ${activeOutfit.title}`}
               />
-            )}
 
-            {/* Top Garment Hit-Zone — Price tag placed strictly at LOWER TORSO / SIDE EDGE, completely clear of face */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                openPiece('top');
-              }}
-              className="group absolute left-[18%] top-[44%] z-20 h-[25%] w-[64%] cursor-pointer"
-              aria-label={`Inspect ${activeOutfit.top.name} price and fabric`}
-            >
-              <span className="rozzor-garment-tag rozzor-squircle-xs absolute -right-2 top-[52%] inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold shadow-lg transition-transform duration-200 group-hover:scale-105">
-                <span>{activeOutfit.top.label} · {formatInr(activeOutfit.top.priceInr)}</span>
-              </span>
-            </button>
+              {/* Top Garment Hit-Zone — Lower Torso Side Edge, 100% Clear of Head/Face */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPiece('top');
+                }}
+                className="group absolute left-[12%] top-[34%] z-20 h-[24%] w-[76%] cursor-pointer"
+                aria-label={`Inspect ${activeOutfit.top.name} price and fabric`}
+              >
+                <span
+                  className={`rozzor-garment-tag rozzor-squircle-xs absolute inline-flex items-center gap-1 whitespace-nowrap font-semibold shadow-lg transition-transform duration-200 group-hover:scale-105 ${
+                    expanded
+                      ? 'left-1/2 top-[52%] -translate-x-1/2 px-2 py-0.5 text-[9px] sm:text-[9.5px]'
+                      : '-right-4 top-[55%] px-2.5 py-1 text-[10px]'
+                  }`}
+                >
+                  <span>
+                    {activeOutfit.top.label} · {formatInr(activeOutfit.top.priceInr)}
+                  </span>
+                </span>
+              </button>
 
-            {/* Bottom Garment Hit-Zone — Price tag anchored at MID-THIGH / POCKET EDGE */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                openPiece('bottom');
-              }}
-              className="group absolute left-[20%] top-[69%] z-20 h-[28%] w-[60%] cursor-pointer"
-              aria-label={`Inspect ${activeOutfit.bottom.name} price and fabric`}
-            >
-              <span className="rozzor-garment-tag rozzor-squircle-xs absolute -left-2 top-[34%] inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold shadow-lg transition-transform duration-200 group-hover:scale-105">
-                <span>{activeOutfit.bottom.label} · {formatInr(activeOutfit.bottom.priceInr)}</span>
-              </span>
-            </button>
+              {/* Bottom Garment Hit-Zone — Mid-Thigh Pocket Edge */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPiece('bottom');
+                }}
+                className="group absolute left-[14%] top-[58%] z-20 h-[28%] w-[72%] cursor-pointer"
+                aria-label={`Inspect ${activeOutfit.bottom.name} price and fabric`}
+              >
+                <span
+                  className={`rozzor-garment-tag rozzor-squircle-xs absolute inline-flex items-center gap-1 whitespace-nowrap font-semibold shadow-lg transition-transform duration-200 group-hover:scale-105 ${
+                    expanded
+                      ? 'left-1/2 top-[48%] -translate-x-1/2 px-2 py-0.5 text-[9px] sm:text-[9.5px]'
+                      : '-left-4 top-[42%] px-2.5 py-1 text-[10px]'
+                  }`}
+                >
+                  <span>
+                    {activeOutfit.bottom.label} · {formatInr(activeOutfit.bottom.priceInr)}
+                  </span>
+                </span>
+              </button>
+
+              {expanded && (
+                <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-silver/40 bg-platinum px-2.5 py-0.5 font-mono-tabular text-[9px] font-bold uppercase tracking-wider text-jet shadow-sm">
+                  {activeOutfit.shortLabel}
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* RIGHT 2 ANIMATED FIGURES (Borderless cutouts striding into formation) */}
-          {expanded && (
-            <div className="flex h-[74%] items-end -space-x-4 sm:-space-x-3 ml-1 sm:ml-2">
-              {rightKeys.map((k, idx) => {
-                const preset = OUTFIT_PRESETS[k];
-                const isFar = idx === 1;
-                return (
+          {/* RIGHT 2 STANDING FIGURES (Inner Right + Outer Right) */}
+          {expanded &&
+            rightKeys.map((k, idx) => {
+              const preset = OUTFIT_PRESETS[k];
+              const isFar = idx === 1;
+              return (
+                <div
+                  key={k}
+                  className={`pointer-events-none absolute -translate-x-1/2 transition-all duration-300 hover:z-40 ${
+                    isFar
+                      ? 'bottom-10 left-[87.5%] z-10 h-[59%] w-[24%] sm:bottom-11 sm:left-[88%] sm:h-[66%] sm:w-[20%]'
+                      : 'bottom-8 left-[70%] z-20 h-[72%] w-[28%] sm:bottom-9 sm:left-[70%] sm:h-[78%] sm:w-[24%]'
+                  }`}
+                >
                   <button
-                    key={k}
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       triggerSprintAndFocus(k);
                     }}
-                    style={{
-                      animationDelay: `${(idx + 2) * 90}ms`,
-                    }}
-                    className={`rozzor-stride-right group relative flex h-full flex-col items-center justify-end transition-transform duration-300 hover:-translate-y-2 hover:scale-105 cursor-pointer ${
-                      isFar
-                        ? 'w-[76px] opacity-80 sm:w-[104px] z-0'
-                        : 'w-[86px] opacity-95 sm:w-[116px] z-10'
+                    style={{ animationDelay: `${(idx + 2) * 80}ms` }}
+                    className={`pointer-events-auto rozzor-stride-right group relative flex h-full w-full flex-col items-center justify-end transition-transform duration-300 hover:-translate-y-2 hover:scale-[1.06] cursor-pointer ${
+                      isFar ? 'opacity-90 hover:opacity-100' : 'opacity-95 hover:opacity-100'
                     }`}
-                    title={`Sprint ${preset.shortLabel} to center`}
+                    title={`Switch to ${preset.shortLabel}`}
+                    aria-label={`Switch center outfit to ${preset.shortLabel}`}
                   >
-                    <img
-                      src={preset.getImage(isDark)}
-                      alt={`ROZZOR animated figure in ${preset.shortLabel}`}
-                      style={CHARACTER_FEATHER_MASK}
-                      className={`h-[92%] w-full object-contain object-bottom contrast-[1.08] saturate-[0.98] drop-shadow-[0_12px_18px_rgba(0,0,0,0.55)] ${
-                        isDark ? 'mix-blend-lighten' : ''
-                      }`}
+                    <DualThemeStandingFigure
+                      preset={preset}
+                      isDark={isDark}
+                      alt={`ROZZOR standing figure in ${preset.shortLabel}`}
+                      className="h-full w-full"
                     />
-                    <span className="mt-0.5 rounded-full bg-jet/80 px-2 py-0.5 font-mono-tabular text-[9px] font-semibold uppercase tracking-wider text-silver backdrop-blur-sm transition-colors group-hover:text-platinum">
+                    <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-jet/90 px-2 py-0.5 font-mono-tabular text-[9px] font-semibold uppercase tracking-wider text-silver backdrop-blur-sm transition-colors group-hover:text-platinum">
                       {preset.shortLabel}
                     </span>
                   </button>
-                );
-              })}
-            </div>
-          )}
+                </div>
+              );
+            })}
         </div>
 
-        {/* Center Prompt Chip when ready before clicking */}
+        {/* Center Prompt Chip when in Solo View */}
         {!expanded && (
           <button
             type="button"
@@ -516,7 +566,7 @@ export function InteractiveOutfitFigure({
             className="rozzor-glass-btn-solid rozzor-squircle-sm absolute bottom-4 right-4 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold shadow-editorial cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Run to Center (5 Looks)</span>
+            <span>Line Up All 5 Looks</span>
           </button>
         )}
 
@@ -596,7 +646,7 @@ export function InteractiveOutfitFigure({
                 onClick={() => navigate(activeSpec.catalogQuery)}
                 className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold cursor-pointer"
               >
-                <ShoppingBag className="h-3.5 w-3.5" />
+                <ShoppingCart className="h-3.5 w-3.5" />
                 <span>View in Store ({chosenSize})</span>
                 <ArrowUpRight className="h-3 w-3" />
               </button>
@@ -605,7 +655,7 @@ export function InteractiveOutfitFigure({
         )}
       </div>
 
-      {/* Bottom 5-Look Runway Quick Controls */}
+      {/* Bottom 5-Look Quick Controls */}
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-t border-charcoal/80 bg-jet/85 px-4 py-3 backdrop-blur-md sm:px-5">
         <div className="flex flex-wrap items-center gap-1.5">
           {ALL_LOOK_KEYS.map((key) => {

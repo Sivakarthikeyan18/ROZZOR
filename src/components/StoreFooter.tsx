@@ -1,6 +1,7 @@
 import { ArrowUpRight, Clock, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { RozzorBrandLockup } from './RozzorBrandMark.tsx';
+import { isDevEnvironment } from '../lib/env.ts';
 
 export function StoreFooter() {
   const { categories, settings, navigate, storageMode, setContactModalOpen, theme } = useRozzor();
@@ -135,28 +136,28 @@ export function StoreFooter() {
                 <li>
                   <button
                     type="button"
+                    onClick={() => navigate('/')}
+                    className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
+                  >
+                    Home
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
                     onClick={() => navigate('/catalog')}
                     className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
                   >
-                    Full Catalogue
+                    Shop
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => navigate('/about')}
+                    onClick={() => navigate('/cart')}
                     className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
                   >
-                    About &amp; Map
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/faq')}
-                    className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
-                  >
-                    FAQ &amp; Care
+                    Cart
                   </button>
                 </li>
                 <li>
@@ -165,7 +166,25 @@ export function StoreFooter() {
                     onClick={() => navigate('/orders')}
                     className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
                   >
-                    Order Tracking
+                    Orders
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/about')}
+                    className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
+                  >
+                    About
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/faq')}
+                    className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
+                  >
+                    FAQ
                   </button>
                 </li>
                 <li>
@@ -186,15 +205,17 @@ export function StoreFooter() {
                     ROZZOR AI
                   </button>
                 </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/portal-access')}
-                    className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
-                  >
-                    Team Portal Sign In
-                  </button>
-                </li>
+                {isDevEnvironment() && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/portal-access')}
+                      className="transition-opacity hover:opacity-100 opacity-85 cursor-pointer"
+                    >
+                      Team Portal Sign In (Dev)
+                    </button>
+                  </li>
+                )}
               </ul>
             </div>
           </div>

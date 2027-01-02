@@ -1,6 +1,6 @@
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
-import { formatInr } from '../shared/types.ts';
+import { computeShippingFee, formatInr } from '../shared/types.ts';
 import { SafeImage } from './SafeImage.tsx';
 
 export function CartDrawer() {
@@ -12,6 +12,7 @@ export function CartDrawer() {
     cartSubtotal,
     cartDiscountTotal,
     cartTotal,
+    shippingConfig,
     updateCartQuantity,
     removeFromCart,
     navigate,
@@ -143,37 +144,46 @@ export function CartDrawer() {
           )}
         </div>
 
-        {cart.length > 0 && (
-          <div className="space-y-1.5 border-t border-charcoal bg-charcoal-dark px-6 py-5">
-            <div className="flex items-center justify-between text-sm text-silver-muted">
-              <span>Subtotal</span>
-              <span className="font-mono-tabular text-silver-light">{formatInr(cartSubtotal)}</span>
-            </div>
-            {cartDiscountTotal > 0 && (
-              <div className="flex items-center justify-between text-xs font-medium text-silver">
-                <span>Approved promotion</span>
-                <span className="font-mono-tabular">-{formatInr(cartDiscountTotal)}</span>
+        {cart.length > 0 && (() => {
+          const shippingFee = computeShippingFee(cartTotal, shippingConfig);
+          return (
+            <div className="space-y-1.5 border-t border-charcoal bg-charcoal-dark px-6 py-5">
+              <div className="flex items-center justify-between text-sm text-silver-muted">
+                <span>Subtotal</span>
+                <span className="font-mono-tabular text-silver-light">{formatInr(cartSubtotal)}</span>
               </div>
-            )}
-            <div className="flex items-center justify-between pt-1 text-sm font-semibold text-platinum">
-              <span>Estimated total</span>
-              <span className="font-mono-tabular text-lg">{formatInr(cartTotal)}</span>
+              {cartDiscountTotal > 0 && (
+                <div className="flex items-center justify-between text-xs font-medium text-silver">
+                  <span>Approved promotion</span>
+                  <span className="font-mono-tabular">-{formatInr(cartDiscountTotal)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-xs text-silver-muted">
+                <span>Shipping</span>
+                <span className="font-mono-tabular text-silver-light">
+                  {shippingFee === 0 ? 'Free' : formatInr(shippingFee)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-1 text-sm font-semibold text-platinum">
+                <span>Estimated total</span>
+                <span className="font-mono-tabular text-lg">{formatInr(cartTotal + shippingFee)}</span>
+              </div>
+              <p className="pt-1 text-xs text-silver-muted">
+                Coupons, Google Pay &amp; Cash on Delivery are completed at checkout.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCartDrawerOpen(false);
+                  navigate('/cart');
+                }}
+                className="rozzor-glass-btn-solid mt-3 w-full rounded-xl px-5 py-3 text-sm font-semibold cursor-pointer"
+              >
+                Review Cart &amp; Place Order
+              </button>
             </div>
-            <p className="pt-1 text-xs text-silver-muted">
-              Taxes, shipping fees, and payment methods are pending confirmation.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setCartDrawerOpen(false);
-                navigate('/cart');
-              }}
-              className="rozzor-glass-btn-solid mt-3 w-full rounded-xl px-5 py-3 text-sm font-semibold cursor-pointer"
-            >
-              Review Cart & Request Order
-            </button>
-          </div>
-        )}
+          );
+        })()}
       </aside>
     </div>
   );

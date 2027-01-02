@@ -4,18 +4,22 @@ import type {
   Category,
   HeroBanner,
   HomeCollection,
+  PaymentAvailabilityConfig,
   Product,
   Promotion,
+  ShippingConfig,
   SiteSettings,
   StorageMode,
+  StoreAnnouncement,
   TickerMessage,
   UserProfile,
 } from '../shared/types.ts';
-import { resolveProductDiscount } from '../shared/types.ts';
+import { resolveEffectiveDiscount } from '../shared/types.ts';
 import { rozzorApi, setAuthToken } from '../services/api.ts';
 
 const CART_STORAGE_KEY = 'rozzor_cart_v1';
 const WISHLIST_STORAGE_KEY = 'rozzor_wishlist_v1';
+const RECENT_STORAGE_KEY = 'rozzor_recent_v1';
 const THEME_STORAGE_KEY = 'rozzor_theme_v1';
 
 export type RozzorTheme = 'dark' | 'light';
@@ -38,6 +42,13 @@ interface RozzorContextValue {
   banners: HeroBanner[];
   collections: HomeCollection[];
   products: Product[];
+  announcements: StoreAnnouncement[];
+  popularityCounts: Record<string, number>;
+  reviewSummaries: Record<string, { averageRating: number; count: number }>;
+  shippingConfig: ShippingConfig;
+  paymentConfig: PaymentAvailabilityConfig;
+  recentlyViewedIds: string[];
+  trackProductView: (productId: string) => void;
   settings: SiteSettings | null;
   storageMode: StorageMode;
   storeLoading: boolean;
@@ -57,7 +68,9 @@ interface RozzorContextValue {
   contactModalOpen: boolean;
   setContactModalOpen: (open: boolean) => void;
   wishlist: string[];
+  wishlistCount: number;
   toggleWishlist: (productId: string) => void;
+  removeFromWishlist: (productId: string) => void;
   isWishlisted: (productId: string) => boolean;
   quickViewProduct: Product | null;
   openQuickView: (product: Product) => void;
@@ -93,6 +106,25 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
   const [banners, setBanners] = useState<HeroBanner[]>([]);
   const [collections, setCollections] = useState<HomeCollection[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [announcements, setAnnouncements] = useState<StoreAnnouncement[]>([]);
+  const [popularityCounts, setPopularityCounts] = useState<Record<string, number>>({});
+  const [reviewSummaries, setReviewSummaries] = useState<Record<string, { averageRating: number; count: number }>>({});
+  const [shippingConfig, setShippingConfig] = useState<ShippingConfig>({
+    shippingFeeInr: 99,
+    freeShippingAboveInr: 1999,
+    estimatedDeliveryNote: '3–7 business days across India',
+  });
+  const [paymentConfig, setPaymentConfig] = useState<PaymentAvailabilityConfig>({
+    gpayEnabled: false,
+    gpayMerchantName: 'ROZZOR',
+    gpayMerchantPhoneConfigured: false,
+    gpayMerchantPhone: '',
+    gpayUpiId: '',
+    codEnabled: true,
+  });
+  const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>(() =>
+    loadStoredArray<string>(RECENT_STORAGE_KEY)
+  );
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [storageMode, setStorageMode] = useState<StorageMode>('dev_preview_memory');
   const [storeLoading, setStoreLoading] = useState<boolean>(true);
@@ -113,6 +145,10 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const skipNextCartSyncRef = useRef(false);
+  const wishlistRef = useRef<string[]>(wishlist);
+  useEffect(() => {
+    wishlistRef.current = wishlist;
+  }, [wishlist]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -193,6 +229,11 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       setBanners(data.banners);
       setCollections(data.collections);
       setProducts(data.products);
+      setAnnouncements(data.announcements ?? []);
+      setPopularityCounts(data.popularityCounts ?? {});
+      setReviewSummaries(data.reviewSummaries ?? {});
+      if (data.shippingConfig) setShippingConfig(data.shippingConfig);
+      if (data.paymentConfig) setPaymentConfig(data.paymentConfig);
       setSettings(data.settings);
       setStorageMode(data.storageMode);
     } catch (err) {
@@ -206,19 +247,27 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
     void refreshStorefront();
   }, [refreshStorefront]);
 
-  // Sync persisted cart & wishlist when signing in
+  // Sync persisted cart & wishlist when signing in (merges guest wishlist into account)
   const setSession = useCallback((token: string | null, nextUser: UserProfile | null) => {
     setAuthToken(token);
     setUser(nextUser);
     if (token && nextUser) {
-      Promise.all([rozzorApi.getCart(), rozzorApi.getWishlist()])
-        .then(([cartRes, wishRes]) => {
+      const guestWishlistIds = wishlistRef.current;
+      Promise.all([
+        rozzorApi.getCart(),
+        guestWishlistIds.length > 0
+          ? rozzorApi.syncWishlist(guestWishlistIds)
+          : rozzorApi.getWishlist(),
+        rozzorApi.getRecentlyViewed().catch(() => ({ productIds: [] })),
+      ])
+        .then(([cartRes, wishRes, recentRes]) => {
           if (cartRes.items.length > 0) {
             skipNextCartSyncRef.current = true;
             setCart(cartRes.items);
           }
-          if (wishRes.productIds.length > 0) {
-            setWishlist((prev) => Array.from(new Set([...prev, ...wishRes.productIds])));
+          setWishlist(wishRes.productIds);
+          if (recentRes.productIds.length > 0) {
+            setRecentlyViewedIds(recentRes.productIds);
           }
         })
         .catch(() => {
@@ -230,6 +279,12 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(() => {
     setAuthToken(null);
     setUser(null);
+    setWishlist([]);
+    try {
+      window.localStorage.removeItem(WISHLIST_STORAGE_KEY);
+    } catch {
+      // ignore storage error
+    }
     showToast('Signed out cleanly.', 'info');
     if (
       pathname.startsWith('/ceo') ||
@@ -325,7 +380,48 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
     [products, showToast, user]
   );
 
+  const removeFromWishlist = useCallback(
+    (productId: string) => {
+      const product = products.find((p) => p.id === productId);
+      setWishlist((prev) => {
+        if (!prev.includes(productId)) return prev;
+        if (product) showToast(`Removed ${product.name} from wishlist.`, 'info');
+        return prev.filter((id) => id !== productId);
+      });
+      if (user) {
+        void rozzorApi.removeWishlist(productId).catch(() => {
+          // keep local state responsive
+        });
+      }
+    },
+    [products, showToast, user]
+  );
+
   const isWishlisted = useCallback((productId: string) => wishlist.includes(productId), [wishlist]);
+
+  const trackProductView = useCallback(
+    (productId: string) => {
+      if (!productId) return;
+      setRecentlyViewedIds((prev) => {
+        const next = [productId, ...prev.filter((id) => id !== productId)].slice(0, 12);
+        try {
+          window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (user) {
+        void rozzorApi.recordRecentlyViewed(productId).catch(() => {});
+      }
+    },
+    [user]
+  );
+
+  const wishlistCount = useMemo(
+    () => products.filter((p) => wishlist.includes(p.id)).length,
+    [products, wishlist]
+  );
 
   const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
 
@@ -338,7 +434,7 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       const variant = product.variants.find((v) => v.id === item.variantId) ?? product.variants[0];
       const unitPrice = variant ? variant.priceInr : product.basePriceInr;
       sub += unitPrice * item.quantity;
-      const resolved = resolveProductDiscount(unitPrice, product.categorySlug, promotions);
+      const resolved = resolveEffectiveDiscount(unitPrice, product, promotions);
       if (resolved) {
         disc += (unitPrice - resolved.discountedPriceInr) * item.quantity;
       }
@@ -363,6 +459,13 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       banners,
       collections,
       products,
+      announcements,
+      popularityCounts,
+      reviewSummaries,
+      shippingConfig,
+      paymentConfig,
+      recentlyViewedIds,
+      trackProductView,
       settings,
       storageMode,
       storeLoading,
@@ -382,7 +485,9 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       contactModalOpen,
       setContactModalOpen,
       wishlist,
+      wishlistCount,
       toggleWishlist,
+      removeFromWishlist,
       isWishlisted,
       quickViewProduct,
       openQuickView,
@@ -406,6 +511,13 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       banners,
       collections,
       products,
+      announcements,
+      popularityCounts,
+      reviewSummaries,
+      shippingConfig,
+      paymentConfig,
+      recentlyViewedIds,
+      trackProductView,
       settings,
       storageMode,
       storeLoading,
@@ -423,7 +535,9 @@ export function RozzorProvider({ children }: { children: React.ReactNode }) {
       cartDrawerOpen,
       contactModalOpen,
       wishlist,
+      wishlistCount,
       toggleWishlist,
+      removeFromWishlist,
       isWishlisted,
       quickViewProduct,
       openQuickView,

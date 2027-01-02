@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronRight, Menu, Moon, Phone, Sun, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronRight,
+  Heart,
+  Menu,
+  Moon,
+  Phone,
+  ShieldCheck,
+  ShoppingCart,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { RozzorBrandLockup } from './RozzorBrandMark.tsx';
+import { isDevEnvironment } from '../lib/env.ts';
 
 export function StoreHeader() {
   const {
     navigate,
     pathname,
     cartCount,
+    wishlistCount,
     setCartDrawerOpen,
     setContactModalOpen,
     user,
@@ -20,6 +34,7 @@ export function StoreHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [cartBump, setCartBump] = useState(false);
   const prevCartCount = useRef(cartCount);
+  const showDevPortals = isDevEnvironment();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -47,19 +62,21 @@ export function StoreHeader() {
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileMenuOpen]);
 
-  const navItems = [
+  const navItems: Array<{ label: string; href: string; count?: number }> = [
     { label: 'Home', href: '/' },
-    { label: 'Collections', href: '/catalog' },
+    { label: 'Shop', href: '/catalog' },
+    { label: 'Cart', href: '/cart' },
+    { label: 'Orders', href: '/orders' },
+    { label: 'Wishlist', href: '/wishlist', count: wishlistCount },
     { label: 'About', href: '/about' },
     { label: 'FAQ', href: '/faq' },
-    { label: 'ROZZOR AI', href: '/rozzor-ai' },
-    { label: 'Orders', href: '/orders' },
-    { label: 'Account', href: '/account' },
-    {
-      label: user && user.role !== 'customer' ? 'My Portal' : 'Portals',
-      href: user && user.role !== 'customer' ? `/${user.role}` : '/portal-access',
-    },
   ];
+
+  const isAdminRole = Boolean(user && user.role !== 'customer');
+  const showPortalLink = isAdminRole || showDevPortals;
+  const portalHref = isAdminRole ? `/${user!.role}` : '/portal-access';
+  const portalLabel = user?.role === 'ceo' ? 'Admin' : isAdminRole ? 'Portal' : 'Portals';
+  const accountLabel = user ? user.fullName.split(' ')[0] || 'Account' : 'Account';
 
   const handleNav = (href: string) => {
     setMobileMenuOpen(false);
@@ -75,10 +92,10 @@ export function StoreHeader() {
             : 'border-b border-charcoal/70 bg-jet/95 backdrop-blur-sm'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
           <RozzorBrandLockup onClick={() => handleNav('/')} />
 
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-6" aria-label="Primary navigation">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-5" aria-label="Primary navigation">
             {navItems.map((item) => {
               const isActive =
                 item.href === '/'
@@ -95,7 +112,22 @@ export function StoreHeader() {
                     isActive ? 'text-platinum' : 'text-silver-muted hover:text-platinum'
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span className="inline-flex items-center gap-1">
+                    {item.href === '/wishlist' && (
+                      <Heart
+                        className={`h-3.5 w-3.5 ${
+                          (item.count ?? 0) > 0 ? 'fill-current text-platinum' : ''
+                        }`}
+                        strokeWidth={1.85}
+                      />
+                    )}
+                    <span>{item.label}</span>
+                    {typeof item.count === 'number' && item.count > 0 && (
+                      <span className="ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-silver px-1 font-mono-tabular text-[10px] font-bold leading-none text-jet">
+                        {item.count}
+                      </span>
+                    )}
+                  </span>
                   <span
                     className={`absolute inset-x-0 -bottom-0.5 h-[1.5px] origin-left bg-silver transition-transform duration-200 ${
                       isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
@@ -108,7 +140,7 @@ export function StoreHeader() {
             <button
               type="button"
               onClick={() => setContactModalOpen(true)}
-              className="group relative py-1 text-[13px] font-medium tracking-[0.02em] text-silver-muted transition-colors hover:text-platinum whitespace-nowrap shrink-0 cursor-pointer"
+              className="group relative py-1 text-[12.5px] font-medium tracking-[0.02em] text-silver-muted transition-colors hover:text-platinum whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Contact</span>
               <span
@@ -116,13 +148,43 @@ export function StoreHeader() {
                 aria-hidden="true"
               />
             </button>
+            {showPortalLink && (
+              <button
+                type="button"
+                onClick={() => handleNav(portalHref)}
+                className={`group relative inline-flex items-center gap-1 py-1 text-[12px] font-semibold tracking-[0.02em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  pathname.startsWith('/portal-access') ||
+                  pathname.startsWith('/ceo') ||
+                  pathname.startsWith('/manager') ||
+                  pathname.startsWith('/staff')
+                    ? 'text-platinum'
+                    : 'text-silver hover:text-platinum'
+                }`}
+                title={isAdminRole ? 'Open authorized management dashboard' : 'Development only — hidden after deployment'}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>{portalLabel}</span>
+              </button>
+            )}
           </nav>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNav('/account')}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                pathname.startsWith('/account') ? 'rozzor-glass-btn-solid' : 'rozzor-glass-btn'
+              }`}
+              aria-label="Open customer account and login page"
+            >
+              <User className="h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-[96px] truncate">{accountLabel}</span>
+            </button>
+
             <button
               type="button"
               onClick={toggleTheme}
-              className="rozzor-glass-btn inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl shrink-0 cursor-pointer"
+              className="rozzor-glass-btn inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl shrink-0 cursor-pointer"
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Invert to light mode' : 'Invert to dark mode'}
             >
@@ -136,13 +198,14 @@ export function StoreHeader() {
             <button
               type="button"
               onClick={() => setCartDrawerOpen(true)}
-              className={`group inline-flex min-h-[42px] items-center gap-2 rounded-xl px-5 py-2 text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`group inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-[12.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 cartBump ? 'rozzor-cart-bump rozzor-glass-btn-solid' : 'rozzor-glass-btn'
               }`}
               aria-label={`Open shopping cart with ${cartCount} items`}
             >
+              <ShoppingCart className="h-4 w-4 shrink-0" />
               <span className="tabular-nums">
-                {cartCount > 0 ? `Bag (${cartCount})` : 'Discover'}
+                {cartCount > 0 ? `Cart (${cartCount})` : 'Cart'}
               </span>
               <ArrowUpRight
                 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
@@ -153,7 +216,7 @@ export function StoreHeader() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="rozzor-glass-btn inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl lg:hidden cursor-pointer"
+              className="rozzor-glass-btn inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl lg:hidden cursor-pointer"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
             >
@@ -210,23 +273,63 @@ export function StoreHeader() {
                           : 'text-silver-light hover:bg-charcoal'
                       }`}
                     >
-                      <span>{item.label}</span>
+                      <span className="inline-flex items-center gap-2">
+                        {item.href === '/wishlist' && (
+                          <Heart
+                            className={`h-3.5 w-3.5 ${(item.count ?? 0) > 0 ? 'fill-current' : ''}`}
+                            strokeWidth={1.85}
+                          />
+                        )}
+                        <span>{item.label}</span>
+                        {typeof item.count === 'number' && item.count > 0 && (
+                          <span
+                            className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 font-mono-tabular text-[10px] font-bold leading-none ${
+                              isActive ? 'bg-jet text-silver' : 'bg-silver text-jet'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                      </span>
                       <ChevronRight className="h-4 w-4 opacity-60" />
                     </button>
                   );
                 })}
                 <button
                   type="button"
-                  onClick={() => handleNav('/wishlist')}
+                  onClick={() => handleNav('/account')}
                   className={`rozzor-squircle-sm flex min-h-[44px] items-center justify-between px-3 text-left text-sm font-medium transition-colors cursor-pointer ${
-                    pathname.startsWith('/wishlist')
+                    pathname.startsWith('/account')
                       ? 'bg-silver text-jet'
                       : 'text-silver-light hover:bg-charcoal'
                   }`}
                 >
-                  <span>Wishlist</span>
+                  <span className="inline-flex items-center gap-2">
+                    <User className="h-3.5 w-3.5 text-silver" />
+                    <span>{accountLabel}</span>
+                  </span>
                   <ChevronRight className="h-4 w-4 opacity-60" />
                 </button>
+                {showPortalLink && (
+                  <button
+                    type="button"
+                    onClick={() => handleNav(portalHref)}
+                    className={`rozzor-squircle-sm flex min-h-[44px] items-center justify-between px-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                      pathname.startsWith('/portal-access') ||
+                      pathname.startsWith('/ceo') ||
+                      pathname.startsWith('/manager') ||
+                      pathname.startsWith('/staff')
+                        ? 'bg-silver text-jet'
+                        : 'text-silver-light hover:bg-charcoal'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <ShieldCheck className="h-3.5 w-3.5 text-silver" />
+                      <span>{isAdminRole ? `${portalLabel} Dashboard` : `${portalLabel} (Dev)`}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 opacity-60" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

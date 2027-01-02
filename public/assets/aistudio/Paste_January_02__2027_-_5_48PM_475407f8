@@ -1,0 +1,992 @@
+# ROZZOR — COMPLETE MASTER E-COMMERCE DEVELOPMENT PROMPT
+
+Act as a senior full-stack engineer, ecommerce architect, UI/UX designer, database engineer, and security specialist.
+
+Your task is to transform my existing **ROZZOR — Textile & Clothing Storefront** project into a complete, production-ready ecommerce platform.
+
+This is an upgrade to an existing project, NOT a request to create a new application from scratch.
+
+## 1. CRITICAL DEVELOPMENT RULES
+
+Before making any changes:
+
+1. Inspect the entire existing codebase, including frontend, backend, database schema, authentication, API routes, components, and existing integrations.
+2. Understand the current architecture and reuse existing components and functionality wherever possible.
+3. Preserve all working features and integrations.
+4. Do not remove, replace, or break existing functionality without a technical reason.
+5. Do not create duplicate pages, duplicate database tables, or conflicting API endpoints.
+6. Use proper database migrations for schema changes.
+7. Implement real backend functionality. Do not create fake buttons, mock payment confirmations, simulated admin actions, or decorative-only features.
+8. Make all important operations server-side and secure.
+9. Keep the existing ROZZOR brand identity.
+10. After implementation, run available tests, fix errors, and verify the entire application.
+
+Do not stop after creating the UI. Implement the complete functionality, backend logic, database integration, and security.
+
+---
+
+# 2. BRAND IDENTITY AND DESIGN SYSTEM
+
+Brand: **ROZZOR**
+
+Industry: Textile, fashion, and clothing ecommerce.
+
+Design direction:
+- Premium, minimal, modern, professional.
+- Black-and-white brand identity.
+- Jet-black primary colour: `#000000`.
+- Clean white backgrounds.
+- Sophisticated typography.
+- Consistent spacing and alignment.
+- Premium product photography presentation.
+- Smooth, subtle animations.
+- Professional loading, empty, error, and success states.
+
+The shopping experience should take inspiration from the convenience and functionality of Flipkart-style ecommerce platforms, but must maintain ROZZOR's own original branding and visual identity.
+
+Do not copy another platform's logo, branding, or exact interface.
+
+Ensure the website is fully responsive across desktop, tablet, and mobile.
+
+---
+
+# 3. MAIN NAVIGATION AND STOREFRONT
+
+The main navigation must appear in this exact order:
+
+1. Home
+2. Shop
+3. Cart
+4. Orders
+5. About
+6. FAQ
+
+Important:
+- Rename every visible shopping-related "Bag" label to "Cart".
+- Replace shopping bag icons with shopping cart icons.
+- Keep the existing Orders page and its functionality.
+- Do not rename Orders to Order Tracking.
+- Move About and FAQ to the end of the navigation.
+- Keep About and FAQ available in the footer as well.
+
+Implement:
+- Professional homepage.
+- Featured collections.
+- New arrivals.
+- Best sellers.
+- Product categories.
+- Promotional banners.
+- Product recommendations.
+- Recently viewed products.
+- Product search.
+- Product detail pages.
+- Related products.
+- Responsive product grids.
+- Proper cart functionality.
+
+---
+
+# 4. AUTHENTICATION AND ACCOUNT SECURITY
+
+Preserve the existing working authentication integrations.
+
+## Existing OAuth providers
+
+Keep:
+- Google OAuth.
+- GitHub OAuth.
+
+Both must continue working with their existing callback URLs and backend configuration.
+
+Do not break or replace these integrations.
+
+## Email and password authentication
+
+Implement mandatory email verification for email/password registration.
+
+Requirements:
+- Send a real verification OTP to the customer's email.
+- Use the existing Resend integration.
+- Provide a clean verification screen.
+- Include OTP resend functionality.
+- Add a resend cooldown.
+- Add OTP expiration.
+- Limit incorrect attempts.
+- Securely store OTP hashes rather than plaintext OTPs.
+- Prevent unverified accounts from accessing protected account functionality.
+- Prevent unverified email/password accounts from logging in.
+- Display clear verification and error messages.
+
+Use the existing environment configuration where available:
+
+- `RESEND_API_KEY`
+- `ROZZOR_FROM_EMAIL`
+- `ROZZOR_OTP_SECRET`
+- Existing Supabase URL and service-role configuration.
+
+Never expose secrets in frontend code.
+
+Google and GitHub OAuth users must continue to authenticate through their existing provider flows. Do not unnecessarily subject successful OAuth authentication to the email/password OTP workflow.
+
+Implement secure sessions, proper logout, session expiration, and server-side authentication checks.
+
+---
+
+# 5. CUSTOMER ACCOUNT EXPERIENCE
+
+Create a complete customer account area containing:
+
+- Profile information.
+- Name and contact details.
+- Email address.
+- Saved addresses.
+- Account settings.
+- Wishlist.
+- Order history.
+- Order details.
+- Payment status.
+- Delivery status.
+- Support requests.
+- Account security settings.
+
+Allow customers to update their profile and manage saved delivery addresses securely.
+
+Customers must only be able to view and modify their own personal information and orders.
+
+---
+
+# 6. PRODUCT MANAGEMENT AND ADVANCED SHOPPING
+
+Implement advanced product discovery.
+
+## Product search
+
+- Search by product name.
+- Search by category.
+- Search by product description.
+- Search by relevant attributes.
+- Add useful search suggestions.
+- Provide a proper no-results state.
+
+## Advanced filters
+
+Implement filters for:
+- Category.
+- Price range.
+- Size.
+- Colour.
+- Availability.
+- Product type.
+- New arrivals.
+- Best sellers.
+
+Implement:
+- Sorting by newest.
+- Sorting by price.
+- Sorting by popularity.
+- Sorting by relevance.
+- Clear-all filters.
+- Mobile-friendly filter interface.
+
+## Product details
+
+Each product should support:
+- Multiple product images.
+- Product name.
+- Description.
+- Price.
+- Available sizes.
+- Available colours.
+- Variant-specific inventory.
+- Product availability.
+- Related products.
+- Wishlist functionality.
+- Quantity selection.
+
+Prevent customers from selecting unavailable product variants.
+
+## Wishlist
+
+Implement a real persistent wishlist.
+
+- Add products to wishlist.
+- Remove products.
+- Display wishlist in customer accounts.
+- Allow moving wishlist products to Cart.
+- Synchronize wishlist for authenticated users.
+- Preserve appropriate wishlist functionality for guest users.
+
+---
+
+# 7. CART AND CHECKOUT
+
+The Cart must be fully functional.
+
+Implement:
+- Add to Cart.
+- Remove from Cart.
+- Update quantity.
+- Select product size and colour.
+- Display product prices.
+- Display subtotal.
+- Calculate applicable discounts.
+- Calculate delivery charges.
+- Display final payable amount.
+- Validate product availability before checkout.
+
+The backend must independently recalculate and validate all prices and quantities.
+
+Never trust a total amount supplied by the frontend.
+
+## Checkout
+
+Create a polished checkout experience with:
+
+1. Delivery address.
+2. Order summary.
+3. Product and variant details.
+4. Payment method selection.
+5. Final payable amount.
+6. Place Order button.
+
+Replace all existing "Request Order" wording and actions with **Place Order**.
+
+---
+
+# 8. PAYMENT SYSTEM — GOOGLE PAY AND COD ONLY
+
+For the current implementation, support only:
+
+1. Google Pay.
+2. Cash on Delivery (COD).
+
+Do not add:
+- Razorpay at this stage.
+- Credit cards.
+- Debit cards.
+- RuPay.
+- Generic UPI payment options.
+- Other payment gateways.
+
+Razorpay may be integrated separately in the future. Do not introduce it now.
+
+## Google Pay
+
+The intended payment experience is direct payment to the ROZZOR merchant using the merchant's configured phone number.
+
+Important: This is a phone-number-based payment flow, not a QR-code or scan-to-pay flow.
+
+Implement the following:
+
+1. Provide a secure admin configuration setting for the merchant's Google Pay/UPI payment details.
+2. Do not hardcode the merchant phone number.
+3. Display the exact amount calculated by ROZZOR at checkout.
+4. When the customer selects Google Pay, create a pending payment/order record.
+5. Display the configured merchant payment number.
+6. Display the exact payable amount clearly.
+7. Provide a convenient way to initiate payment through a supported Google Pay/UPI payment intent when available.
+8. Provide clear payment instructions.
+9. Allow the customer to retry a failed or cancelled payment.
+
+Critical payment-security requirements:
+
+- Do not assume that entering a phone number automatically creates a verified merchant payment integration.
+- Do not assume Google Pay provides a website with automatic payment confirmation simply from a phone number.
+- A phone-number transfer alone does not prove that an order has been paid.
+- If a supported bank/PSP/merchant integration provides payment verification, use its official server-side verification mechanism.
+- If no automatic verification integration is available, provide an admin-controlled manual payment verification workflow.
+- Never mark an order as paid based only on a customer clicking a button, uploading an unverified claim, or returning from the Google Pay application.
+- Never fabricate payment success.
+- Keep the order/payment status pending until genuine verification occurs.
+
+## Cash on Delivery
+
+Implement a complete COD workflow.
+
+- Customer selects COD.
+- Customer reviews the order.
+- Customer clicks Place Order.
+- Backend validates the order.
+- Order is created successfully.
+- Inventory is deducted according to the inventory rules in this prompt.
+- Customer is redirected immediately to the existing Orders page.
+- Display the new order and its COD payment status.
+
+## Payment status
+
+Support appropriate statuses, including:
+- Pending.
+- Verification Required.
+- Paid.
+- Failed.
+- Cancelled.
+- Refunded, where applicable.
+
+Keep payment status separate from delivery/order status.
+
+---
+
+# 9. ORDER MANAGEMENT AND ORDER TRACKING
+
+Keep the existing Orders page.
+
+Implement a complete order management system.
+
+Customers should be able to see:
+- Order ID.
+- Order date.
+- Products ordered.
+- Product variants.
+- Quantities.
+- Total amount.
+- Payment method.
+- Payment status.
+- Current order status.
+- Delivery address.
+- Order history.
+
+Implement appropriate order statuses:
+
+- Order Placed.
+- Confirmed.
+- Processing.
+- Packed.
+- Shipped.
+- Out for Delivery.
+- Delivered.
+- Cancelled.
+- Return Requested.
+- Returned.
+
+Allow authorized administrators to update order statuses.
+
+Customers must see updated statuses on their Orders page.
+
+Implement a clear order timeline with timestamps.
+
+Provide order cancellation functionality where permitted by the current order status and business rules.
+
+---
+
+# 10. ADVANCED ADMIN DASHBOARD
+
+Build a professional admin dashboard with real database-backed information.
+
+The dashboard must not display fake statistics.
+
+Include:
+
+## Dashboard overview
+
+- Total orders.
+- Total customers.
+- Total products.
+- Total sales.
+- Pending orders.
+- Orders awaiting payment verification.
+- COD orders.
+- Paid orders.
+- Cancelled orders.
+- Low-stock products.
+- Out-of-stock products.
+- Recent activity.
+
+## Product management
+
+Administrators should be able to:
+- Create products.
+- Edit products.
+- Delete or archive products.
+- Upload product images.
+- Manage product descriptions.
+- Manage pricing.
+- Manage categories.
+- Manage sizes.
+- Manage colours.
+- Manage variants.
+- Manage stock.
+- Mark products as featured.
+- Mark products as best sellers.
+
+## Order management
+
+Administrators should be able to:
+- View all orders.
+- Search orders.
+- Filter orders.
+- View individual order details.
+- Update order statuses.
+- Verify eligible manual payments.
+- Manage COD orders.
+- Manage cancellations.
+- Manage returns.
+- View payment history.
+
+## Customer management
+
+Provide:
+- Customer directory.
+- Customer profile.
+- Registration information.
+- Order history.
+- Account status.
+- Relevant support history.
+
+Protect customer information through role-based access control.
+
+---
+
+# 11. SEPARATE MANAGER AND CEO ACCESS
+
+Create distinct administrative roles for:
+
+1. ROZZOR Manager.
+2. ROZZOR CEO.
+
+These must be separate roles with different permissions.
+
+## Manager dashboard
+
+The Manager should have operational access to:
+
+- Product management.
+- Inventory management.
+- Order management.
+- Customer support.
+- Payment verification.
+- Returns and cancellations.
+- Store operations.
+- Operational reports.
+- Notifications.
+
+## CEO dashboard
+
+The CEO should have business-level visibility into:
+
+- Overall sales.
+- Revenue reports.
+- Order performance.
+- Customer growth.
+- Product performance.
+- Inventory reports.
+- Payment summaries.
+- Business analytics.
+- Operational activity.
+- Important administrative events.
+
+The CEO should have access to relevant business reports and oversight.
+
+## Security
+
+- Enforce roles on the backend.
+- Never rely on hiding frontend buttons as the only permission control.
+- Prevent ordinary customers from accessing administrative endpoints.
+- Prevent managers from accessing CEO-only functions unless explicitly authorized.
+- Maintain an administrative activity log.
+- Protect all role assignments from unauthorized modification.
+
+Do not hardcode administrative email addresses into public frontend code.
+
+Provide a secure way to configure and assign the CEO and Manager accounts.
+
+---
+
+# 12. AUTOMATIC INVENTORY MANAGEMENT
+
+Implement real automatic stock management.
+
+Inventory must be tracked at the product-variant level, including size, colour, and size-colour combinations.
+
+## COD inventory
+
+When a valid COD order is successfully placed:
+
+- Validate stock on the server.
+- Deduct the purchased quantity.
+- Record the inventory movement.
+- Prevent duplicate deductions.
+
+## Google Pay inventory
+
+When a Google Pay payment is initiated:
+
+- Reserve the required stock.
+- Keep the order/payment pending.
+- Permanently deduct stock after verified payment.
+- Release the reservation if payment fails, is cancelled, or expires.
+
+Never deduct inventory twice for the same order.
+
+## Inventory protection
+
+Implement:
+- Atomic database operations.
+- Server-side stock validation.
+- Protection against concurrent purchases.
+- Prevention of negative stock.
+- Prevention of overselling.
+- Reservation expiration.
+- Idempotent stock updates.
+
+## Cancellation and returns
+
+- Restore stock for eligible cancellations before dispatch.
+- Release reservations for failed or expired payments.
+- Do not automatically restock delivered or dispatched orders.
+- Allow authorized administrators to record returned items and approve restocking.
+
+## Admin inventory interface
+
+Display:
+- Total stock.
+- Available stock.
+- Reserved stock.
+- Low-stock products.
+- Out-of-stock products.
+- Variant-level stock.
+- Recent stock movements.
+- Restock history.
+
+Allow authorized administrators to:
+- Add stock.
+- Reduce stock.
+- Adjust stock.
+- Configure low-stock thresholds.
+
+Every manual adjustment must be recorded with the administrator, reason, quantity, and timestamp.
+
+---
+
+# 13. REAL-TIME MANAGER AND CEO NOTIFICATIONS
+
+Both the ROZZOR Manager and CEO must receive notifications about important store activities and updates.
+
+Do not limit notifications to orders alone.
+
+Implement notifications for:
+
+## Orders and payments
+
+- New order placed.
+- COD order created.
+- Google Pay payment initiated.
+- Payment verification required.
+- Payment verified.
+- Payment failed.
+- Payment cancelled.
+- Order status updated.
+- Order cancelled.
+- Return requested.
+- Return approved or rejected.
+
+## Products and inventory
+
+- New product added.
+- Product updated.
+- Product archived or deleted.
+- Product price changed.
+- Product availability changed.
+- Stock adjusted.
+- Low-stock alert.
+- Out-of-stock alert.
+- Stock restored.
+- Large inventory adjustment.
+
+## Customers and accounts
+
+- New customer registered.
+- Email verification completed.
+- Important account activity.
+- Customer support request received.
+
+## Store operations
+
+- New product review.
+- New customer feedback.
+- New support ticket.
+- Important administrative changes.
+- Relevant business report generated.
+
+## Notification delivery
+
+Implement:
+- In-dashboard notifications.
+- Real-time updates using the existing Supabase infrastructure where appropriate.
+- Unread notification count.
+- Notification history.
+- Mark as read.
+- Mark all as read.
+- Notification preferences.
+- Email notifications for important events.
+- Separate CEO and Manager notification preferences.
+
+Both roles must receive important order and payment notifications.
+
+Configure notification email addresses through secure administrative settings.
+
+Never include passwords, OTPs, access tokens, or API keys in notifications.
+
+## Business reports
+
+Provide automated:
+- Daily reports.
+- Weekly reports.
+- Monthly reports.
+
+Reports should include relevant sales, order, customer, payment, and inventory information.
+
+Deliver reports to the configured authorized recipients.
+
+---
+
+# 14. ADDITIONAL RECOMMENDED FEATURES
+
+Implement the following improvements to make ROZZOR a more complete ecommerce platform.
+
+## A. Discount and coupon system
+
+Create a real coupon management system.
+
+Support:
+- Percentage discounts.
+- Fixed-value discounts.
+- Minimum order value.
+- Start and expiry dates.
+- Usage limits.
+- Per-customer limits.
+- Active/inactive status.
+
+Validate coupons on the backend.
+
+Prevent invalid or repeated coupon use.
+
+Allow authorized administrators to create and manage coupons.
+
+## B. Product reviews and ratings
+
+Implement:
+- Customer product ratings.
+- Written product reviews.
+- Review submission.
+- Review moderation.
+- Verified-purchase indicators where applicable.
+- Average rating calculation.
+
+Customers must not be able to impersonate other customers or submit reviews for purchases they did not make when verified-purchase restrictions are enabled.
+
+## C. Customer support
+
+Create a customer support system.
+
+Include:
+- Support ticket creation.
+- Ticket categories.
+- Ticket descriptions.
+- Ticket status.
+- Customer ticket history.
+- Manager response interface.
+- Admin ticket management.
+
+Notify the Manager and CEO when important support requests arrive.
+
+## D. Returns and refunds
+
+Implement a structured return-request workflow.
+
+Include:
+- Return eligibility rules.
+- Return request submission.
+- Reason for return.
+- Admin approval/rejection.
+- Return status.
+- Return history.
+
+Do not automatically mark a refund as completed unless the actual refund has been processed and verified.
+
+Since the current payment system is limited to Google Pay and COD, ensure the refund workflow accurately reflects the real method used and the actual refund confirmation process.
+
+## E. Shipping and delivery management
+
+Add:
+- Shipping address validation.
+- Delivery information.
+- Shipping fee configuration.
+- Estimated delivery information.
+- Shipment status.
+- Tracking reference field.
+- Delivery updates.
+
+Do not invent courier tracking information or display fake live tracking.
+
+Allow administrators to enter genuine tracking information when available.
+
+## F. Recently viewed products
+
+Provide a recently viewed products section.
+
+Keep it synchronized appropriately for logged-in customers and use a sensible guest experience.
+
+## G. Product recommendations
+
+Display relevant product recommendations based on:
+- Product category.
+- Related products.
+- Popular products.
+- Recently viewed products.
+
+Keep recommendations useful and avoid displaying unavailable products.
+
+## H. Store announcements
+
+Create an admin-managed announcement system for:
+- Store updates.
+- New collections.
+- Promotions.
+- Important customer information.
+
+Announcements should be dismissible where appropriate.
+
+## I. SEO and discoverability
+
+Implement:
+- Meaningful page titles.
+- Meta descriptions.
+- Product-specific metadata.
+- Canonical URLs where appropriate.
+- Open Graph metadata.
+- Structured product data where suitable.
+- Search-engine-friendly routes.
+
+## J. Performance and reliability
+
+Implement:
+- Optimized image loading.
+- Lazy loading where appropriate.
+- Pagination for large product and order lists.
+- Efficient database queries.
+- Appropriate caching.
+- Error boundaries.
+- Loading states.
+- Retry handling for recoverable errors.
+- Clear user-facing error messages.
+
+## K. Accessibility
+
+Ensure:
+- Keyboard navigation.
+- Accessible form labels.
+- Good colour contrast.
+- Meaningful button labels.
+- Screen-reader-friendly status messages.
+- Accessible dialogs and menus.
+
+---
+
+# 15. DATABASE AND BACKEND ARCHITECTURE
+
+Use the existing Supabase and backend architecture.
+
+Inspect the current schema before creating anything.
+
+Implement or extend appropriate tables for:
+
+- User profiles.
+- User roles.
+- Products.
+- Product variants.
+- Inventory.
+- Inventory movements.
+- Cart.
+- Wishlist.
+- Orders.
+- Order items.
+- Payments.
+- Payment verification records.
+- Addresses.
+- Coupons.
+- Product reviews.
+- Support tickets.
+- Returns.
+- Notifications.
+- Notification preferences.
+- Store announcements.
+- Administrative activity logs.
+
+Use proper foreign keys, constraints, indexes, and timestamps.
+
+Implement Row Level Security policies.
+
+Ensure:
+- Customers can only access their own private information.
+- Customers can only access their own orders.
+- Managers have authorized operational access.
+- CEOs have authorized business-level access.
+- Sensitive administrative operations are protected.
+- Service-role credentials never reach the browser.
+
+Use database functions or transactions for operations requiring atomicity, especially order creation, stock reservations, inventory deductions, and payment-state changes.
+
+Do not create unnecessary duplicate tables if equivalent structures already exist.
+
+---
+
+# 16. SECURITY REQUIREMENTS
+
+Security is mandatory.
+
+Implement:
+- Server-side authorization.
+- Secure authentication.
+- Input validation.
+- Output sanitization.
+- Rate limiting for sensitive endpoints.
+- Protection against duplicate submissions.
+- Secure session handling.
+- Environment-based secrets.
+- Safe error handling.
+- Audit logging.
+- Database access restrictions.
+- Payment verification.
+- Protection against unauthorized admin access.
+
+Never trust:
+- Frontend prices.
+- Frontend inventory.
+- Frontend role claims.
+- Customer-provided payment success claims.
+- Client-side order status changes.
+
+All critical operations must be independently validated by the backend.
+
+---
+
+# 17. UI/UX POLISH
+
+Every page must feel like part of one coherent premium ecommerce platform.
+
+Improve:
+- Navigation.
+- Product cards.
+- Product details.
+- Cart.
+- Checkout.
+- Authentication.
+- Customer dashboard.
+- Orders.
+- Admin dashboard.
+- Manager dashboard.
+- CEO dashboard.
+- Notification centre.
+- Inventory interface.
+
+Include:
+- Consistent buttons.
+- Consistent form fields.
+- Professional dialogs.
+- Toast notifications.
+- Confirmation dialogs for destructive actions.
+- Empty states.
+- Loading skeletons.
+- Helpful validation messages.
+- Responsive layouts.
+
+Avoid unnecessary clutter.
+
+Do not introduce bright, inconsistent colours that conflict with the ROZZOR black-and-white identity.
+
+---
+
+# 18. TESTING AND QUALITY ASSURANCE
+
+After implementation, verify all major workflows.
+
+Test:
+
+1. Customer email/password registration.
+2. Email OTP delivery and verification.
+3. OTP expiry and resend restrictions.
+4. Google OAuth.
+5. GitHub OAuth.
+6. Login and logout.
+7. Product browsing.
+8. Product search and filters.
+9. Wishlist.
+10. Cart.
+11. Checkout.
+12. COD order creation.
+13. Google Pay payment initiation.
+14. Payment verification and manual verification fallback.
+15. Order history.
+16. Order status updates.
+17. Inventory deductions.
+18. Inventory reservations.
+19. Failed-payment stock release.
+20. Cancellation and eligible restocking.
+21. Coupon validation.
+22. Product reviews.
+23. Customer support.
+24. Return requests.
+25. Manager permissions.
+26. CEO permissions.
+27. Real-time notifications.
+28. Email notifications.
+29. Dashboard analytics.
+30. Mobile and desktop responsiveness.
+
+Also test:
+- Duplicate order submissions.
+- Concurrent purchases of the same variant.
+- Unauthorized administrative requests.
+- Customers attempting to access another customer's orders.
+- Invalid payment confirmations.
+- Negative inventory prevention.
+- Failed database operations.
+
+Fix any errors discovered.
+
+---
+
+# 19. FINAL IMPLEMENTATION INSTRUCTIONS
+
+Work directly inside the existing ROZZOR project.
+
+Do not merely provide a development plan.
+
+Actually implement the features.
+
+Follow this order:
+
+1. Inspect the existing project and architecture.
+2. Identify existing functionality and integrations.
+3. Design the database changes and migrations.
+4. Implement backend services and security.
+5. Implement authentication and verification improvements.
+6. Implement the customer storefront and shopping functionality.
+7. Implement checkout and payment workflows.
+8. Implement order and inventory management.
+9. Implement Manager and CEO dashboards.
+10. Implement notifications and business reports.
+11. Implement additional ecommerce features.
+12. Polish the UI.
+13. Run tests and fix issues.
+
+Preserve existing Google and GitHub OAuth functionality, existing Supabase configuration, and the working Resend email integration.
+
+Do not remove existing features simply to make implementation easier.
+
+Do not use placeholder data as a substitute for real database functionality.
+
+If an external integration requires credentials or merchant configuration that has not yet been provided, build the secure configuration interface and clearly identify what remains to be configured. Do not invent credentials or claim that an integration is live when it is not.
+
+At the end, provide a concise implementation report showing:
+
+- Features successfully implemented.
+- Database migrations created.
+- Existing integrations preserved.
+- New environment variables required, if any.
+- External configuration still required.
+- Tests performed.
+- Tests that failed or remain incomplete.
+- Any known limitations.
+
+**Final objective: ROZZOR must become a complete, secure, premium, fully functional textile and clothing ecommerce platform with customer accounts, advanced shopping, Google Pay and COD payment workflows, automatic inventory, order management, separate Manager and CEO dashboards, real-time notifications, and professional business administration.**

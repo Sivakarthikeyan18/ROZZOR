@@ -1,8 +1,8 @@
-import { Eye, Heart, ShoppingBag } from 'lucide-react';
+import { Eye, Heart, ShoppingCart } from 'lucide-react';
 import {
   CATEGORY_LABELS,
   formatInr,
-  resolveProductDiscount,
+  resolveEffectiveDiscount,
   type Product,
 } from '../shared/types.ts';
 import { useRozzor } from '../context/RozzorContext.tsx';
@@ -20,7 +20,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
   const saved = isWishlisted(product.id);
   const inStock = product.stockQuantity > 0;
   const lowStock = inStock && product.stockQuantity <= product.lowStockThreshold;
-  const discount = resolveProductDiscount(product.basePriceInr, product.categorySlug, promotions);
+  const discount = resolveEffectiveDiscount(product.basePriceInr, product, promotions);
   const secondaryImage = product.images[1];
   const isDark = tone === 'dark';
 
@@ -129,7 +129,7 @@ export function ProductCard({ product, compact = false, tone = 'light' }: Produc
               onClick={() => addToCart(product.id, product.variants[0]?.id, 1)}
               className="rozzor-glass-btn-solid rozzor-squircle-sm inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap cursor-pointer"
             >
-              <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <ShoppingCart className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>Add to Cart</span>
             </button>
             <button
