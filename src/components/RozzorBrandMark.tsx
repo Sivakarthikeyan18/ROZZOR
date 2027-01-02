@@ -46,6 +46,7 @@ export function RozzorShirtCrest({ size = 32, className = '' }: RozzorShirtCrest
 interface RozzorBrandLockupProps {
   compact?: boolean;
   showSubline?: boolean;
+  invertedContrast?: boolean;
   onClick?: () => void;
   className?: string;
 }
@@ -53,6 +54,7 @@ interface RozzorBrandLockupProps {
 export function RozzorBrandLockup({
   compact = false,
   showSubline = true,
+  invertedContrast = false,
   onClick,
   className = '',
 }: RozzorBrandLockupProps) {
@@ -60,7 +62,9 @@ export function RozzorBrandLockup({
     <span className={`inline-flex items-center gap-2.5 text-left ${className}`}>
       <RozzorShirtCrest
         size={compact ? 26 : 32}
-        className="shrink-0 text-platinum transition-transform duration-200 group-hover:scale-105"
+        className={`shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+          invertedContrast ? 'text-current' : 'text-platinum'
+        }`}
       />
       <span className="flex flex-col leading-none">
         <span
@@ -68,10 +72,16 @@ export function RozzorBrandLockup({
             compact ? 'text-[17px]' : 'text-[21px]'
           }`}
         >
-          <span className="rozzor-silver-text">ROZZOR</span>
+          <span className={invertedContrast ? 'rozzor-silver-text font-extrabold' : 'rozzor-silver-text'}>
+            ROZZOR
+          </span>
         </span>
         {showSubline && (
-          <span className="mt-0.5 font-sans text-[8.5px] font-bold uppercase tracking-[0.26em] text-silver-muted">
+          <span
+            className={`mt-0.5 font-sans text-[8.5px] font-bold uppercase tracking-[0.26em] ${
+              invertedContrast ? 'rozzor-contrast-footer-muted' : 'text-silver-muted'
+            }`}
+          >
             Premium Menswear
           </span>
         )}

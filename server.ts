@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import cookieParser from 'cookie-parser';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,21 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './server/auth.ts';
+import {
+  OAUTH_PROVIDER_CONFIGS,
+  SESSION_COOKIE_NAME,
+  STATE_COOKIE_NAME,
+  consumeOAuthState,
+  createOAuthState,
+  decodeJwtPayloadUnsafe,
+  deleteOAuthSession,
+  getOAuthSession,
+  getRedirectUri,
+  isAllowedRequestOrigin,
+  renderOAuthCallbackHtml,
+  saveOAuthSession,
+  type OAuthProviderId,
+} from './server/oauthHelpers.ts';
 import { getRepository, RepoError, type StoredUser } from './server/repository.ts';
 import { getSupabaseReadiness } from './server/supabaseAdmin.ts';
 import { IMAGES } from './server/seedData.ts';
@@ -40,7 +56,10 @@ import {
 } from './server/geminiService.ts';
 import type { AiPortalScope } from './src/shared/aiTypes.ts';
 import type {
+  AuthProvider,
   CategorySlug,
+  CeoCustomerSummary,
+  EmailNotificationRecord,
   OrderStatus,
   PortalRole,
   StaffPermission,
@@ -73,9 +92,40 @@ interface AuthedRequest extends Request {
   user?: StoredUser;
 }
 
+const verificationOtpMap = new Map<string, { code: string; expiresAt: number }>();
+const verifiedEmails = new Set<string>();
+const accountProviderMeta = new Map<string, { authProvider: AuthProvider; emailVerified: boolean }>();
+const emailNotifications: EmailNotificationRecord[] = [];
+
+function recordEmailNotification(input: Omit<EmailNotificationRecord, 'id' | 'createdAt'>): EmailNotificationRecord {
+  const entry: EmailNotificationRecord = {
+    id: `mail-${crypto.randomUUID()}`,
+    ...input,
+    createdAt: new Date().toISOString(),
+  };
+  emailNotifications.unshift(entry);
+  if (emailNotifications.length > 200) {
+    emailNotifications.length = 200;
+  }
+  const webhookUrl = process.env.ROZZOR_ORDER_EMAIL_WEBHOOK_URL?.trim();
+  if (webhookUrl) {
+    void fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    }).catch(() => {});
+  }
+  return entry;
+}
+
 function sanitizeUser(user: StoredUser): UserProfile {
   const { passwordHash: _ignored, ...profile } = user;
-  return profile;
+  const meta = accountProviderMeta.get(profile.email.toLowerCase());
+  return {
+    ...profile,
+    emailVerified: meta ? meta.emailVerified : Boolean(profile.emailVerified),
+    authProvider: meta ? meta.authProvider : profile.authProvider ?? 'email',
+  };
 }
 
 function extractSafeUrl(raw: string | undefined, fallback: string): string {
@@ -200,6 +250,9 @@ function requireStaffPermission(perm: StaffPermission) {
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(cookieParser());
+app.use(express.urlencoded({ extended: false }));
 const defaultJsonParser = express.json({ limit: '1mb' });
 const aiUploadJsonParser = express.json({ limit: '14mb' });
 app.use((req, res, next) => {
@@ -271,6 +324,422 @@ app.get(
 );
 
 app.post(
+  '/api/auth/request-email-verification',
+  asyncHandler(async (req, res) => {
+    const parsed = z
+      .object({
+        email: z.string().trim().email().max(160),
+        fullName: z.string().trim().max(100).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Please enter a valid email address first.' });
+      return;
+    }
+    const email = parsed.data.email.toLowerCase();
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    verificationOtpMap.set(email, { code, expiresAt: Date.now() + 15 * 60 * 1000 });
+
+    const webhook = process.env.ROZZOR_ORDER_EMAIL_WEBHOOK_URL?.trim();
+    if (webhook) {
+      void fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'email_verification',
+          recipientEmail: email,
+          subject: 'ROZZOR Email Verification Code',
+          code,
+        }),
+      }).catch(() => {});
+    }
+
+    emailNotifications.unshift({
+      id: `mail-${crypto.randomUUID()}`,
+      recipientEmail: email,
+      subject: 'ROZZOR Account Email Verification OTP',
+      orderNumber: 'VERIFY-EMAIL',
+      status: webhook ? 'dispatched' : 'logged',
+      summary: `6-digit email verification code issued for ${parsed.data.fullName || email}.`,
+      createdAt: new Date().toISOString(),
+    });
+
+    res.json({
+      sent: true,
+      email,
+      expiresInMinutes: 15,
+      previewCode: isPreviewAuthAllowed() ? code : undefined,
+      transport: webhook ? 'webhook' : 'in_app_preview',
+    });
+  })
+);
+
+app.post(
+  '/api/auth/verify-email',
+  optionalAuth,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const parsed = z
+      .object({
+        email: z.string().trim().email().max(160),
+        code: z.string().trim().min(4).max(12),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter your email and the 6-digit verification code.' });
+      return;
+    }
+    const email = parsed.data.email.toLowerCase();
+    const pending = verificationOtpMap.get(email);
+    if (!pending || pending.expiresAt < Date.now() || !safeEqualString(parsed.data.code, pending.code)) {
+      res.status(400).json({ error: 'Invalid or expired verification code. Request a fresh code.' });
+      return;
+    }
+    verificationOtpMap.delete(email);
+    verifiedEmails.add(email);
+
+    const existing = await getRepository().findUserByEmail(email);
+    if (existing) {
+      accountProviderMeta.set(email, {
+        authProvider: accountProviderMeta.get(email)?.authProvider ?? existing.authProvider ?? 'email',
+        emailVerified: true,
+      });
+      await getRepository().updateUserAccess(existing.id, { emailVerified: true });
+    }
+
+    res.json({ verified: true, email });
+  })
+);
+
+const OAUTH_SESSION_COOKIE_OPTS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none' as const,
+  path: '/',
+};
+
+const OAUTH_STATE_COOKIE_OPTS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none' as const,
+  path: '/auth/callback',
+};
+
+app.get('/api/auth/oauth/providers', (_req, res) => {
+  res.json({
+    providers: {
+      google: Boolean(process.env['GOOGLE_CLIENT_ID']?.trim()),
+      apple: Boolean(process.env['APPLE_CLIENT_ID']?.trim()),
+      microsoft: Boolean(process.env['MICROSOFT_CLIENT_ID']?.trim()),
+      github: Boolean(process.env['GITHUB_CLIENT_ID']?.trim()),
+    },
+    callbackUri: getRedirectUri('/auth/callback'),
+  });
+});
+
+app.get('/api/auth/oauth/:provider/url', (req, res) => {
+  const providerKey = String(req.params.provider ?? '').toLowerCase() as OAuthProviderId;
+  const config = OAUTH_PROVIDER_CONFIGS[providerKey];
+  if (!config) {
+    res.status(400).json({ error: 'Unsupported OAuth provider.' });
+    return;
+  }
+
+  const clientId = process.env[config.clientIdEnv]?.trim();
+  const clientSecret = process.env[config.clientSecretEnv]?.trim();
+  if (!clientId || !clientSecret) {
+    res.status(400).json({
+      error: `${config.label} OAuth is not configured yet. Add ${config.clientIdEnv} & ${config.clientSecretEnv} in Settings > Secrets.`,
+      missingEnv: [config.clientIdEnv, config.clientSecretEnv],
+      callbackUri: getRedirectUri('/auth/callback'),
+    });
+    return;
+  }
+
+  const { state, nonce, codeChallenge } = createOAuthState(providerKey);
+  res.cookie(STATE_COOKIE_NAME, nonce, {
+    ...OAUTH_STATE_COOKIE_OPTS,
+    maxAge: 10 * 60 * 1000,
+  });
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: getRedirectUri('/auth/callback'),
+    response_type: 'code',
+    scope: config.scope,
+    state,
+  });
+  if (config.supportsPkce) {
+    params.set('code_challenge', codeChallenge);
+    params.set('code_challenge_method', 'S256');
+  }
+  if (config.responseMode) {
+    params.set('response_mode', config.responseMode);
+  }
+  if (providerKey === 'google') {
+    params.set('prompt', 'select_account');
+  }
+
+  res.json({
+    url: `${config.authorizeUrl}?${params.toString()}`,
+    provider: providerKey,
+    callbackUri: getRedirectUri('/auth/callback'),
+  });
+});
+
+async function handleOAuthCallback(req: Request, res: Response): Promise<void> {
+  const source = (req.method === 'POST' ? req.body : req.query) as Record<string, unknown>;
+  const error = typeof source['error'] === 'string' ? source['error'] : undefined;
+  const code = typeof source['code'] === 'string' ? source['code'] : undefined;
+  const state = typeof source['state'] === 'string' ? source['state'] : undefined;
+  const appleUserRaw = typeof source['user'] === 'string' ? source['user'] : undefined;
+  const stateNonce = req.cookies?.[STATE_COOKIE_NAME] as string | undefined;
+
+  res.clearCookie(STATE_COOKIE_NAME, OAUTH_STATE_COOKIE_OPTS);
+
+  const consumed = !error && code ? consumeOAuthState(state, stateNonce) : null;
+  if (!consumed || !code) {
+    res
+      .status(400)
+      .type('html')
+      .send(renderOAuthCallbackHtml(false, error || 'Invalid or expired OAuth state'));
+    return;
+  }
+
+  const config = OAUTH_PROVIDER_CONFIGS[consumed.provider];
+  const clientId = process.env[config.clientIdEnv]?.trim() || '';
+  const clientSecret = process.env[config.clientSecretEnv]?.trim() || '';
+
+  try {
+    const tokenBody = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      client_secret: clientSecret,
+      code,
+      redirect_uri: getRedirectUri('/auth/callback'),
+    });
+    if (config.supportsPkce) {
+      tokenBody.set('code_verifier', consumed.codeVerifier);
+    }
+
+    const tokenResp = await fetch(config.tokenUrl, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: tokenBody,
+    });
+    const tokenData = (await tokenResp.json()) as {
+      access_token?: string;
+      id_token?: string;
+      error?: string;
+      error_description?: string;
+    };
+    if (!tokenResp.ok || (!tokenData.access_token && !tokenData.id_token)) {
+      throw new Error(tokenData.error_description || tokenData.error || 'Token exchange failed');
+    }
+
+    let email = '';
+    let fullName = '';
+
+    if (consumed.provider === 'apple' && tokenData.id_token) {
+      const claims = decodeJwtPayloadUnsafe(tokenData.id_token);
+      if (typeof claims?.email === 'string') {
+        email = claims.email.toLowerCase();
+      }
+      if (appleUserRaw) {
+        try {
+          const parsedAppleUser = JSON.parse(appleUserRaw) as {
+            name?: { firstName?: string; lastName?: string };
+          };
+          fullName = [parsedAppleUser.name?.firstName, parsedAppleUser.name?.lastName]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+        } catch {
+          // Ignore optional Apple user payload parse issue
+        }
+      }
+    } else if (config.userInfoUrl && tokenData.access_token) {
+      const profileResp = await fetch(config.userInfoUrl, {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          Accept: 'application/json',
+          'User-Agent': 'ROZZOR-App',
+        },
+      });
+      const profile = (await profileResp.json()) as {
+        email?: string;
+        name?: string;
+        login?: string;
+        mail?: string;
+        userPrincipalName?: string;
+      };
+      email = (profile.email || profile.mail || profile.userPrincipalName || '').toLowerCase();
+      fullName = (profile.name || profile.login || '').trim();
+
+      if (!email && consumed.provider === 'github') {
+        const emailsResp = await fetch('https://api.github.com/user/emails', {
+          headers: {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            Accept: 'application/json',
+            'User-Agent': 'ROZZOR-App',
+          },
+        });
+        if (emailsResp.ok) {
+          const ghEmails = (await emailsResp.json()) as Array<{ email: string; primary: boolean }>;
+          const primary = ghEmails.find((e) => e.primary) ?? ghEmails[0];
+          if (primary?.email) email = primary.email.toLowerCase();
+        }
+      }
+    }
+
+    if (!email) {
+      throw new Error('Could not read a verified email address from the OAuth provider.');
+    }
+
+    const displayName = fullName || email.split('@')[0] || 'ROZZOR Member';
+    const repo = getRepository();
+    let user = await repo.findUserByEmail(email);
+    if (!user) {
+      user = await repo.createUser({
+        fullName: displayName,
+        email,
+        phone: '',
+        passwordHash: hashPassword(crypto.randomBytes(24).toString('hex')),
+        role: 'customer',
+        staffPermissions: [],
+        emailVerified: true,
+        authProvider: consumed.provider,
+      });
+    } else if (!user.isActive) {
+      res
+        .status(403)
+        .type('html')
+        .send(renderOAuthCallbackHtml(false, 'This customer account is paused.'));
+      return;
+    }
+
+    verifiedEmails.add(email);
+    accountProviderMeta.set(email, {
+      authProvider: consumed.provider,
+      emailVerified: true,
+    });
+    await repo.addAuditLog(
+      user.fullName,
+      'CUSTOMER_OAUTH_REDIRECT',
+      'profile',
+      `${email} verified via ${config.label}`,
+      user.id
+    );
+
+    const jwtToken = signSessionToken(user);
+    const sanitized = sanitizeUser(user);
+    const sessionId = crypto.randomBytes(32).toString('hex');
+    saveOAuthSession(sessionId, jwtToken, sanitized);
+
+    res.cookie(SESSION_COOKIE_NAME, sessionId, {
+      ...OAUTH_SESSION_COOKIE_OPTS,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    res.type('html').send(renderOAuthCallbackHtml(true));
+  } catch (err) {
+    console.error('OAuth callback error:', err);
+    res
+      .status(500)
+      .type('html')
+      .send(
+        renderOAuthCallbackHtml(
+          false,
+          err instanceof Error ? err.message : 'OAuth sign-in failed'
+        )
+      );
+  }
+}
+
+app.get(['/auth/callback', '/auth/callback/'], (req, res) => {
+  void handleOAuthCallback(req, res);
+});
+
+app.post(['/auth/callback', '/auth/callback/'], (req, res) => {
+  void handleOAuthCallback(req, res);
+});
+
+app.get('/api/auth/oauth/session', (req, res) => {
+  const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+  const session = getOAuthSession(sid);
+  if (!session) {
+    res.json({ connected: false });
+    return;
+  }
+  res.json({
+    connected: true,
+    token: session.token,
+    user: session.user,
+  });
+});
+
+app.post('/api/auth/oauth/logout', (req, res) => {
+  if (!isAllowedRequestOrigin(req.headers.origin)) {
+    res.status(403).json({ error: 'Forbidden origin' });
+    return;
+  }
+  const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+  deleteOAuthSession(sid);
+  res.clearCookie(SESSION_COOKIE_NAME, OAUTH_SESSION_COOKIE_OPTS);
+  res.json({ ok: true });
+});
+
+app.post(
+  '/api/auth/social-login',
+  asyncHandler(async (req, res) => {
+    const parsed = z
+      .object({
+        provider: z.enum(['google', 'apple', 'microsoft', 'github']),
+        email: z.string().trim().email().max(160),
+        fullName: z.string().trim().min(2).max(100),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Select a provider and provide valid name & email.' });
+      return;
+    }
+    const email = parsed.data.email.toLowerCase();
+    const repo = getRepository();
+    let user = await repo.findUserByEmail(email);
+    if (!user) {
+      user = await repo.createUser({
+        fullName: parsed.data.fullName,
+        email,
+        phone: '',
+        passwordHash: hashPassword(crypto.randomBytes(24).toString('hex')),
+        role: 'customer',
+        staffPermissions: [],
+        emailVerified: true,
+        authProvider: parsed.data.provider,
+      });
+    } else if (!user.isActive) {
+      res.status(403).json({ error: 'This customer account has been paused by administration.' });
+      return;
+    }
+    verifiedEmails.add(email);
+    accountProviderMeta.set(email, {
+      authProvider: parsed.data.provider,
+      emailVerified: true,
+    });
+    await repo.addAuditLog(
+      user.fullName,
+      'CUSTOMER_SOCIAL_AUTH',
+      'profile',
+      `${email} via ${parsed.data.provider}`,
+      user.id
+    );
+    const token = signSessionToken(user);
+    res.json({ token, user: sanitizeUser(user) });
+  })
+);
+
+app.post(
   '/api/auth/register',
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -279,6 +748,7 @@ app.post(
         email: z.string().trim().email().max(160),
         password: z.string().min(8).max(128),
         phone: z.string().trim().max(32).optional(),
+        verificationCode: z.string().trim().max(12).optional(),
       })
       .safeParse(req.body);
 
@@ -287,13 +757,33 @@ app.post(
       return;
     }
 
+    const email = parsed.data.email.toLowerCase();
+    let emailIsVerified = verifiedEmails.has(email);
+    if (!emailIsVerified && parsed.data.verificationCode) {
+      const pending = verificationOtpMap.get(email);
+      if (pending && pending.expiresAt >= Date.now() && safeEqualString(parsed.data.verificationCode, pending.code)) {
+        verificationOtpMap.delete(email);
+        verifiedEmails.add(email);
+        emailIsVerified = true;
+      } else {
+        res.status(400).json({ error: 'Verification code is invalid or expired.' });
+        return;
+      }
+    }
+
     const user = await getRepository().createUser({
       fullName: parsed.data.fullName,
-      email: parsed.data.email.toLowerCase(),
+      email,
       phone: parsed.data.phone ?? '',
       passwordHash: hashPassword(parsed.data.password),
       role: 'customer',
       staffPermissions: [],
+      emailVerified: emailIsVerified,
+      authProvider: 'email',
+    });
+    accountProviderMeta.set(email, {
+      authProvider: 'email',
+      emailVerified: emailIsVerified,
     });
 
     const token = signSessionToken(user);
@@ -587,7 +1077,8 @@ app.post(
         : '';
     const idempotencyKey = (parsed.data.idempotencyKey || headerKey || crypto.randomUUID()).slice(0, 120);
 
-    const { order, duplicate } = await getRepository().createOrder({
+    const repo = getRepository();
+    const { order, duplicate } = await repo.createOrder({
       idempotencyKey,
       customerId: req.user?.id ?? null,
       customerName: parsed.data.customerName,
@@ -598,7 +1089,27 @@ app.post(
       items: parsed.data.items,
     });
 
-    res.status(duplicate ? 200 : 201).json({ order, duplicate });
+    let emailNotification: EmailNotificationRecord | null = null;
+    if (!duplicate) {
+      const itemsText = order.items.map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`).join(', ');
+      const webhookConfigured = Boolean(process.env.ROZZOR_ORDER_EMAIL_WEBHOOK_URL?.trim());
+      emailNotification = recordEmailNotification({
+        recipientEmail: order.customerEmail,
+        subject: `ROZZOR Order Confirmation — ${order.orderNumber}`,
+        orderNumber: order.orderNumber,
+        status: webhookConfigured ? 'dispatched' : 'queued',
+        summary: `Order ${order.orderNumber} (₹${order.totalInr}) placed for ${itemsText}. Showroom contact: robogarmentstvl@gmail.com.`,
+      });
+      await repo.addAuditLog(
+        order.customerName,
+        'ORDER_CONFIRMATION_EMAIL',
+        'order',
+        `Email confirmation ${emailNotification.status} to ${order.customerEmail} for ${order.orderNumber}`,
+        order.customerId ?? undefined
+      );
+    }
+
+    res.status(duplicate ? 200 : 201).json({ order, duplicate, emailNotification });
   })
 );
 
@@ -1258,6 +1769,122 @@ app.get(
   requireRoles('ceo'),
   asyncHandler(async (_req, res) => {
     res.json({ users: await getRepository().listUsers() });
+  })
+);
+
+app.get(
+  '/api/ceo/customers',
+  requireAuth,
+  requireRoles('ceo'),
+  asyncHandler(async (_req, res) => {
+    const repo = getRepository();
+    const [allUsers, allOrders] = await Promise.all([repo.listUsers(), repo.listAllOrders()]);
+    const customerMap = new Map<string, CeoCustomerSummary>();
+
+    for (const u of allUsers) {
+      if (u.role !== 'customer') continue;
+      const meta = accountProviderMeta.get(u.email.toLowerCase());
+      customerMap.set(u.email.toLowerCase(), {
+        id: u.id,
+        fullName: u.fullName,
+        email: u.email,
+        phone: u.phone,
+        address: u.address,
+        authProvider: meta?.authProvider ?? u.authProvider ?? 'email',
+        emailVerified: meta?.emailVerified ?? Boolean(u.emailVerified) ?? verifiedEmails.has(u.email.toLowerCase()),
+        isActive: u.isActive,
+        createdAt: u.createdAt,
+        orderCount: 0,
+        totalSpentInr: 0,
+        lastOrderAt: null,
+        lastOrderNumber: null,
+        orders: [],
+      });
+    }
+
+    for (const ord of allOrders) {
+      const email = ord.customerEmail.toLowerCase();
+      let entry = customerMap.get(email);
+      if (!entry) {
+        entry = {
+          id: ord.customerId || `guest-${email}`,
+          fullName: ord.customerName,
+          email: ord.customerEmail,
+          phone: ord.customerPhone,
+          address: ord.shippingAddress,
+          authProvider: accountProviderMeta.get(email)?.authProvider ?? 'email',
+          emailVerified: accountProviderMeta.get(email)?.emailVerified ?? verifiedEmails.has(email),
+          isActive: true,
+          createdAt: ord.createdAt,
+          orderCount: 0,
+          totalSpentInr: 0,
+          lastOrderAt: null,
+          lastOrderNumber: null,
+          orders: [],
+        };
+        customerMap.set(email, entry);
+      }
+      entry.orders.push(ord);
+      entry.orderCount += 1;
+      entry.totalSpentInr += ord.totalInr ?? ord.subtotalInr;
+      if (!entry.phone && ord.customerPhone) entry.phone = ord.customerPhone;
+      if (!entry.address && ord.shippingAddress) entry.address = ord.shippingAddress;
+      if (!entry.lastOrderAt || ord.createdAt > entry.lastOrderAt) {
+        entry.lastOrderAt = ord.createdAt;
+        entry.lastOrderNumber = ord.orderNumber;
+      }
+    }
+
+    const customers = Array.from(customerMap.values()).sort((a, b) => {
+      if (b.totalSpentInr !== a.totalSpentInr) return b.totalSpentInr - a.totalSpentInr;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+
+    res.json({
+      customers,
+      emailNotifications: emailNotifications.slice(0, 50),
+    });
+  })
+);
+
+app.patch(
+  '/api/ceo/customers/:id',
+  requireAuth,
+  requireRoles('ceo'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const parsed = z
+      .object({
+        isActive: z.boolean().optional(),
+        emailVerified: z.boolean().optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid customer update.' });
+      return;
+    }
+    const id = String(req.params.id);
+    if (id.startsWith('guest-')) {
+      res.status(400).json({ error: 'Guest buyers without registered login cannot be toggled.' });
+      return;
+    }
+    const repo = getRepository();
+    const updated = await repo.updateUserAccess(id, parsed.data);
+    if (parsed.data.emailVerified !== undefined) {
+      const email = updated.email.toLowerCase();
+      if (parsed.data.emailVerified) verifiedEmails.add(email);
+      accountProviderMeta.set(email, {
+        authProvider: accountProviderMeta.get(email)?.authProvider ?? 'email',
+        emailVerified: parsed.data.emailVerified,
+      });
+    }
+    await repo.addAuditLog(
+      req.user!.fullName,
+      'UPDATE_CUSTOMER',
+      'profile',
+      `${updated.email} updated`,
+      req.user!.id
+    );
+    res.json({ customer: updated });
   })
 );
 

@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import { useRozzor } from '../context/RozzorContext.tsx';
 import { rozzorApi } from '../services/api.ts';
-import { formatInr, type Order } from '../shared/types.ts';
+import { formatInr, type EmailNotificationRecord, type Order } from '../shared/types.ts';
 import { SafeImage } from '../components/SafeImage.tsx';
 import { AmbientBackdrop } from '../components/AmbientBackdrop.tsx';
 
@@ -37,6 +37,7 @@ export function CartPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedOrder, setSubmittedOrder] = useState<Order | null>(null);
+  const [orderEmail, setOrderEmail] = useState<EmailNotificationRecord | null>(null);
   const idempotencyRef = useRef<string>(createIdempotencyKey());
 
   const handleSubmit = async (e: FormEvent) => {
@@ -45,7 +46,7 @@ export function CartPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const { order, duplicate } = await rozzorApi.submitOrder({
+      const { order, duplicate, emailNotification } = await rozzorApi.submitOrder({
         idempotencyKey: idempotencyRef.current,
         customerName,
         customerEmail,
@@ -59,13 +60,16 @@ export function CartPage() {
         })),
       });
       setSubmittedOrder(order);
+      if (emailNotification) {
+        setOrderEmail(emailNotification);
+      }
       clearCart();
       idempotencyRef.current = createIdempotencyKey();
       await refreshStorefront();
       showToast(
         duplicate
           ? `Order ${order.orderNumber} was already recorded.`
-          : `Order request ${order.orderNumber} submitted.`,
+          : `Order ${order.orderNumber} placed — confirmation email logged to ${order.customerEmail}.`,
         'success'
       );
     } catch (err) {
@@ -76,10 +80,18 @@ export function CartPage() {
   };
 
   if (submittedOrder) {
+    const emailCopyMailto = orderEmail
+      ? `mailto:${encodeURIComponent(orderEmail.recipientEmail)}?subject=${encodeURIComponent(
+          orderEmail.subject
+        )}&body=${encodeURIComponent(orderEmail.summary)}`
+      : `mailto:${encodeURIComponent(submittedOrder.customerEmail)}?subject=${encodeURIComponent(
+          `ROZZOR Order Confirmed · ${submittedOrder.orderNumber}`
+        )}`;
+
     return (
       <main className="relative overflow-x-clip px-4 py-16 sm:px-6">
         <AmbientBackdrop variant="subtle" />
-        <div className="editorial-card-surface relative z-10 mx-auto max-w-2xl rounded-3xl p-8 text-center sm:p-10">
+        <div className="editorial-card-surface rozzor-squircle relative z-10 mx-auto max-w-2xl p-8 text-center sm:p-10">
           <CheckCircle2 className="mx-auto h-11 w-11 text-silver" strokeWidth={1.75} />
           <h1 className="mt-4 font-display text-3xl font-semibold text-platinum">
             Order request recorded
@@ -88,7 +100,8 @@ export function CartPage() {
             Reference: {submittedOrder.orderNumber}
           </p>
           <p className="mt-3 text-sm leading-relaxed text-silver-muted">
-            No payment has been charged because no payment provider is connected yet. Inventory has been reserved safely and the order is queued across the Manager, Staff, and CEO portals.
+            Inventory has been reserved cleanly and your order confirmation email has been triggered for{' '}
+            <span className="font-semibold text-platinum">{submittedOrder.customerEmail}</span>.
           </p>
 
           <div className="mt-6 space-y-2 rounded-2xl border border-charcoal bg-jet p-5 text-left text-sm">
@@ -107,6 +120,25 @@ export function CartPage() {
               <span className="font-mono-tabular">{formatInr(submittedOrder.totalInr)}</span>
             </div>
           </div>
+
+          {orderEmail && (
+            <div className="rozzor-glass-surface rozzor-squircle-md mt-4 p-4 text-left text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-platinum">
+                  Confirmation Email ({orderEmail.status === 'dispatched' ? 'Dispatched' : 'Recorded'})
+                </p>
+                <a
+                  href={emailCopyMailto}
+                  className="rozzor-glass-btn rozzor-squircle-xs px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  Open Email Copy
+                </a>
+              </div>
+              <p className="mt-1 font-mono-tabular text-silver-light">To: {orderEmail.recipientEmail}</p>
+              <p className="mt-0.5 text-silver-muted">{orderEmail.subject}</p>
+              <p className="mt-1.5 text-silver-dim">{orderEmail.summary}</p>
+            </div>
+          )}
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <button

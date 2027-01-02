@@ -11,6 +11,8 @@ import {
   STAFF_PERMISSION_LABELS,
   type AuditLogEntry,
   type CategorySlug,
+  type CeoCustomerSummary,
+  type EmailNotificationRecord,
   type HeroBanner,
   type HomeCollection,
   type Order,
@@ -28,6 +30,7 @@ import {
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'customers', label: 'Customers' },
   { id: 'promotions', label: 'Promotions & Offers' },
   { id: 'ticker', label: 'Ticker Messages' },
   { id: 'products', label: 'Products & Catalogue' },
@@ -76,6 +79,10 @@ export function CeoPortalPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [team, setTeam] = useState<UserProfile[]>([]);
+  const [customers, setCustomers] = useState<CeoCustomerSummary[]>([]);
+  const [emailNotifications, setEmailNotifications] = useState<EmailNotificationRecord[]>([]);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [expandedCustomerId, setExpandedCustomerId] = useState<string | null>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
 
   // Forms
@@ -121,7 +128,7 @@ export function CeoPortalPage() {
     setLoading(true);
     setError(null);
     try {
-      const [ov, pr, pm, tk, bn, co, od, sh, tm, st] = await Promise.all([
+      const [ov, pr, pm, tk, bn, co, od, sh, tm, st, cs] = await Promise.all([
         rozzorApi.getCeoOverview(),
         rozzorApi.getOpsProducts(),
         rozzorApi.getCeoPromotions(),
@@ -132,6 +139,7 @@ export function CeoPortalPage() {
         rozzorApi.getShops(),
         rozzorApi.getTeam(),
         rozzorApi.getStorefront(),
+        rozzorApi.getCeoCustomers(),
       ]);
       setMetrics(ov.metrics);
       setCategoryBreakdown(ov.categoryBreakdown ?? []);
@@ -146,12 +154,27 @@ export function CeoPortalPage() {
       setShops(sh.shops);
       setTeam(tm.users);
       setSettings(st.settings);
+      setCustomers(cs.customers ?? []);
+      setEmailNotifications(cs.emailNotifications ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load CEO workspace.');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleToggleCustomerField = async (
+    customer: CeoCustomerSummary,
+    patch: { isActive?: boolean; emailVerified?: boolean }
+  ) => {
+    try {
+      await rozzorApi.updateCeoCustomer(customer.id, patch);
+      showToast(`Updated ${customer.fullName}.`, 'success');
+      await loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update customer.', 'error');
+    }
+  };
 
   useEffect(() => {
     void loadAll();
@@ -564,6 +587,223 @@ export function CeoPortalPage() {
               </div>
             </div>
           )}
+
+          {activeTab === 'customers' && (() => {
+            const q = customerSearch.trim().toLowerCase();
+            const filteredCustomers = customers.filter(
+              (c) =>
+                !q ||
+                c.fullName.toLowerCase().includes(q) ||
+                c.email.toLowerCase().includes(q) ||
+                c.phone.toLowerCase().includes(q)
+            );
+            const verifiedCount = customers.filter((c) => c.emailVerified).length;
+            const totalLinkedOrders = customers.reduce((sum, c) => sum + c.orderCount, 0);
+            const totalCustomerSpend = customers.reduce((sum, c) => sum + c.totalSpentInr, 0);
+
+            return (
+              <div className="space-y-8">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  {[
+                    { label: 'Total Customers', value: customers.length },
+                    { label: 'Verified Emails', value: verifiedCount },
+                    { label: 'Linked Orders', value: totalLinkedOrders },
+                    { label: 'Customer Order Value', value: formatInr(totalCustomerSpend) },
+                  ].map((stat) => (
+                    <div
+                      key={stat.label}
+                      className="rounded-xl border border-charcoal-light bg-charcoal-dark p-5"
+                    >
+                      <p className="text-xs text-silver-muted">{stat.label}</p>
+                      <p className="mt-2 font-mono-tabular text-2xl font-semibold text-platinum">
+                        {stat.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-charcoal-light bg-charcoal-dark p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="font-display text-xl font-semibold text-platinum">
+                        Customer Directory &amp; Linked Orders
+                      </h2>
+                      <p className="mt-0.5 text-xs text-silver-muted">
+                        Registered customer accounts and checkout buyers linked automatically by email &amp; user ID.
+                      </p>
+                    </div>
+                    <input
+                      type="search"
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      placeholder="Filter name, email, or phone..."
+                      className="h-10 w-full rounded-lg border border-charcoal-light bg-jet px-3 text-xs text-platinum placeholder:text-silver-dim focus:border-silver focus:outline-none sm:w-64"
+                    />
+                  </div>
+
+                  {filteredCustomers.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-silver-muted">
+                      No customers matched your search.
+                    </p>
+                  ) : (
+                    <div className="mt-5 divide-y divide-charcoal">
+                      {filteredCustomers.map((cust) => {
+                        const isOpen = expandedCustomerId === cust.id;
+                        const isGuest = cust.id.startsWith('guest-');
+                        return (
+                          <div key={cust.id} className="py-4">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="font-semibold text-platinum">{cust.fullName}</p>
+                                  <span className="font-mono-tabular text-[11px] uppercase text-silver-dim">
+                                    {cust.authProvider}
+                                    {isGuest ? ' · guest' : ''}
+                                  </span>
+                                  <span
+                                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                                      cust.emailVerified
+                                        ? 'bg-silver text-jet'
+                                        : 'border border-charcoal bg-jet text-silver-muted'
+                                    }`}
+                                  >
+                                    {cust.emailVerified ? 'Verified' : 'Unverified'}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 font-mono-tabular text-xs text-silver-muted">
+                                  {cust.email}
+                                  {cust.phone ? ` · ${cust.phone}` : ''}
+                                </p>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="mr-2 text-right">
+                                  <p className="font-mono-tabular text-sm font-semibold text-platinum">
+                                    {formatInr(cust.totalSpentInr)}
+                                  </p>
+                                  <p className="text-[11px] text-silver-dim">
+                                    {cust.orderCount} order{cust.orderCount === 1 ? '' : 's'}
+                                  </p>
+                                </div>
+
+                                {!isGuest && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleToggleCustomerField(cust, {
+                                          emailVerified: !cust.emailVerified,
+                                        })
+                                      }
+                                      className="rounded-lg border border-charcoal-light bg-jet px-3 py-1.5 text-xs font-medium text-silver-light hover:bg-charcoal cursor-pointer"
+                                    >
+                                      {cust.emailVerified ? 'Mark Unverified' : 'Verify Email'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleToggleCustomerField(cust, {
+                                          isActive: !cust.isActive,
+                                        })
+                                      }
+                                      className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                                        cust.isActive
+                                          ? 'bg-silver text-jet'
+                                          : 'border border-charcoal-light bg-jet text-silver-muted'
+                                      }`}
+                                    >
+                                      {cust.isActive ? 'Active' : 'Disabled'}
+                                    </button>
+                                  </>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedCustomerId(isOpen ? null : cust.id)}
+                                  className="rounded-lg border border-charcoal-light bg-jet px-3 py-1.5 text-xs font-semibold text-platinum hover:bg-charcoal cursor-pointer"
+                                >
+                                  {isOpen ? 'Hide Orders' : `View Orders (${cust.orderCount})`}
+                                </button>
+                              </div>
+                            </div>
+
+                            {isOpen && (
+                              <div className="mt-3 rounded-xl border border-charcoal bg-jet p-4 text-xs">
+                                <p className="font-semibold text-silver-light">
+                                  Delivery Address: {cust.address || 'Not saved yet'}
+                                </p>
+                                {cust.orders.length === 0 ? (
+                                  <p className="mt-2 text-silver-dim">
+                                    No orders placed under this account yet.
+                                  </p>
+                                ) : (
+                                  <ul className="mt-3 divide-y divide-charcoal">
+                                    {cust.orders.map((ord) => (
+                                      <li
+                                        key={ord.id}
+                                        className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                                      >
+                                        <div>
+                                          <p className="font-mono-tabular font-semibold text-platinum">
+                                            {ord.orderNumber} · {ORDER_STATUS_LABELS[ord.status]}
+                                          </p>
+                                          <p className="text-silver-muted">
+                                            {ord.items
+                                              .map((i) => `${i.productName} (${i.quantity})`)
+                                              .join(', ')}
+                                          </p>
+                                        </div>
+                                        <span className="font-mono-tabular font-semibold text-platinum">
+                                          {formatInr(ord.totalInr ?? ord.subtotalInr)}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Email Dispatch Ledger */}
+                <div className="rounded-xl border border-charcoal-light bg-charcoal-dark p-6">
+                  <h2 className="font-display text-xl font-semibold text-platinum">
+                    Order &amp; Verification Email Ledger
+                  </h2>
+                  <p className="mt-0.5 text-xs text-silver-muted">
+                    Every automatic order confirmation email and OTP email dispatched by ROZZOR.
+                  </p>
+                  <div className="mt-4 max-h-72 divide-y divide-charcoal overflow-y-auto text-xs">
+                    {emailNotifications.length === 0 ? (
+                      <p className="py-4 text-silver-muted">No customer emails dispatched yet.</p>
+                    ) : (
+                      emailNotifications.map((msg) => (
+                        <div key={msg.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                          <div>
+                            <p className="font-semibold text-platinum">{msg.subject}</p>
+                            <p className="text-silver-muted">
+                              To: <span className="font-mono-tabular">{msg.recipientEmail}</span> · {msg.summary}
+                            </p>
+                          </div>
+                          <span className="font-mono-tabular text-[11px] uppercase text-silver-dim">
+                            {msg.status === 'dispatched' ? 'Sent' : 'Logged'} ·{' '}
+                            {new Date(msg.createdAt).toLocaleTimeString('en-IN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {activeTab === 'promotions' && (
             <div className="space-y-8">

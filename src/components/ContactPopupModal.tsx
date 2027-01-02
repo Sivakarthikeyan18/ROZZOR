@@ -263,26 +263,53 @@ export function ContactPopupModal() {
               </div>
             </div>
 
-            {/* Showroom & Hours Tag Row + Direct Map Pin */}
-            <div className="rozzor-squircle-md mt-3.5 grid gap-2.5 border border-charcoal bg-jet/70 p-3.5 text-xs text-silver-muted sm:grid-cols-2">
-              <div className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-silver" />
-                <div>
-                  <p>{showroomAddress}</p>
-                  <a
-                    href="https://maps.google.com/maps?q=8.6444084%2C77.7444719&z=17&hl=en"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-platinum underline underline-offset-4 hover:text-silver"
-                  >
-                    <span>Open Tirunelveli Pin</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+            {/* Showroom & Hours Tag Row + Live Tirunelveli Map Card */}
+            <div className="rozzor-squircle-md mt-3.5 space-y-3 border border-charcoal bg-jet/75 p-4 text-xs text-silver-muted">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-silver" />
+                  <div>
+                    <p className="font-semibold text-platinum">{showroomAddress}</p>
+                    <p className="mt-0.5 font-mono-tabular text-[11px] text-silver-dim">
+                      8.6444084° N, 77.7444719° E
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-silver" />
+                  <span>{operatingHours}</span>
                 </div>
               </div>
-              <div className="flex items-start gap-2">
-                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-silver" />
-                <span>{operatingHours}</span>
+
+              <div className="overflow-hidden rounded-xl border border-charcoal-light bg-charcoal-dark">
+                <iframe
+                  title="ROBO Garments / ROZZOR Tirunelveli Showroom Map"
+                  src="https://www.openstreetmap.org/export/embed.html?bbox=77.7364%2C8.6384%2C77.7524%2C8.6504&layer=mapnik&marker=8.6444084%2C77.7444719"
+                  className="h-36 w-full border-0 grayscale contrast-[1.08]"
+                  loading="lazy"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="https://www.openstreetmap.org/?mlat=8.6444084&mlon=77.7444719#map=17/8.6444084/77.7444719"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rozzor-glass-btn-solid inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  <MapPin className="h-3 w-3" />
+                  <span>Directions (OpenStreetMap)</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+                <a
+                  href="https://maps.google.com/maps?q=8.6444084%2C77.7444719&z=17&hl=en"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rozzor-glass-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  <span>Google Maps Pin</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
               </div>
             </div>
 

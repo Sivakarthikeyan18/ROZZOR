@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AuditLogEntry,
+  AuthProvider,
   BillingInvoice,
   CartItem,
   Category,
@@ -82,10 +83,12 @@ export interface RozzorRepository {
     passwordHash: string;
     role: PortalRole;
     staffPermissions: StaffPermission[];
+    emailVerified?: boolean;
+    authProvider?: AuthProvider;
   }): Promise<StoredUser>;
-  updateUserProfile(id: string, input: { fullName: string; phone: string; address: string }): Promise<UserProfile>;
+  updateUserProfile(id: string, input: { fullName: string; phone: string; address: string; emailVerified?: boolean }): Promise<UserProfile>;
   listUsers(): Promise<UserProfile[]>;
-  updateUserAccess(id: string, input: { staffPermissions?: StaffPermission[]; isActive?: boolean }): Promise<UserProfile>;
+  updateUserAccess(id: string, input: { staffPermissions?: StaffPermission[]; isActive?: boolean; emailVerified?: boolean }): Promise<UserProfile>;
 
   // Cart & Wishlist persistence
   getCart(userId: string): Promise<CartItem[]>;
@@ -180,6 +183,8 @@ class SupabaseRepository implements RozzorRepository {
       role: row.role as PortalRole,
       staffPermissions: (row.staff_permissions as StaffPermission[]) ?? [],
       isActive: Boolean(row.is_active),
+      emailVerified: Boolean(row.email_verified ?? false),
+      authProvider: (row.auth_provider as AuthProvider | undefined) ?? 'email',
       createdAt: String(row.created_at),
     };
   }
@@ -402,6 +407,8 @@ class SupabaseRepository implements RozzorRepository {
     passwordHash: string;
     role: PortalRole;
     staffPermissions: StaffPermission[];
+    emailVerified?: boolean;
+    authProvider?: AuthProvider;
   }): Promise<StoredUser> {
     const { data, error } = await this.client
       .from('profiles')
@@ -420,10 +427,17 @@ class SupabaseRepository implements RozzorRepository {
       if (error?.code === '23505') throw new RepoError('An account with this email already exists.', 409);
       throw new RepoError('Could not create user account in Supabase.', 500);
     }
-    return this.mapProfile(data);
+    return {
+      ...this.mapProfile(data),
+      emailVerified: input.emailVerified ?? false,
+      authProvider: input.authProvider ?? 'email',
+    };
   }
 
-  async updateUserProfile(id: string, input: { fullName: string; phone: string; address: string }): Promise<UserProfile> {
+  async updateUserProfile(
+    id: string,
+    input: { fullName: string; phone: string; address: string; emailVerified?: boolean }
+  ): Promise<UserProfile> {
     const { data, error } = await this.client
       .from('profiles')
       .update({ full_name: input.fullName, phone: input.phone, address: input.address })
@@ -440,13 +454,21 @@ class SupabaseRepository implements RozzorRepository {
     return ((data ?? []) as Record<string, unknown>[]).map((r) => sanitizeUserProfile(this.mapProfile(r)));
   }
 
-  async updateUserAccess(id: string, input: { staffPermissions?: StaffPermission[]; isActive?: boolean }): Promise<UserProfile> {
+  async updateUserAccess(
+    id: string,
+    input: { staffPermissions?: StaffPermission[]; isActive?: boolean; emailVerified?: boolean }
+  ): Promise<UserProfile> {
     const patch: Record<string, unknown> = {};
     if (input.staffPermissions !== undefined) patch.staff_permissions = input.staffPermissions;
     if (input.isActive !== undefined) patch.is_active = input.isActive;
-    const { data, error } = await this.client.from('profiles').update(patch).eq('id', id).select('*').single();
-    if (error || !data) throw new RepoError('Team member not found.', 404);
-    return sanitizeUserProfile(this.mapProfile(data));
+    if (Object.keys(patch).length > 0) {
+      const { data, error } = await this.client.from('profiles').update(patch).eq('id', id).select('*').single();
+      if (error || !data) throw new RepoError('Team member not found.', 404);
+      return sanitizeUserProfile(this.mapProfile(data));
+    }
+    const existing = await this.findUserById(id);
+    if (!existing) throw new RepoError('Account not found.', 404);
+    return sanitizeUserProfile(existing);
   }
 
   async getCart(userId: string): Promise<CartItem[]> {
@@ -1203,6 +1225,8 @@ class DevPreviewRepository implements RozzorRepository {
     passwordHash: string;
     role: PortalRole;
     staffPermissions: StaffPermission[];
+    emailVerified?: boolean;
+    authProvider?: AuthProvider;
   }): Promise<StoredUser> {
     if (await this.findUserByEmail(input.email)) {
       throw new RepoError('An account with this email already exists.', 409);
@@ -1217,18 +1241,24 @@ class DevPreviewRepository implements RozzorRepository {
       role: input.role,
       staffPermissions: input.staffPermissions,
       isActive: true,
+      emailVerified: input.emailVerified ?? false,
+      authProvider: input.authProvider ?? 'email',
       createdAt: new Date().toISOString(),
     };
     this.users.set(user.id, user);
     return user;
   }
 
-  async updateUserProfile(id: string, input: { fullName: string; phone: string; address: string }): Promise<UserProfile> {
+  async updateUserProfile(
+    id: string,
+    input: { fullName: string; phone: string; address: string; emailVerified?: boolean }
+  ): Promise<UserProfile> {
     const user = this.users.get(id);
     if (!user) throw new RepoError('Account not found.', 404);
     user.fullName = input.fullName;
     user.phone = input.phone;
     user.address = input.address;
+    if (input.emailVerified !== undefined) user.emailVerified = input.emailVerified;
     return sanitizeUserProfile(user);
   }
 
@@ -1236,11 +1266,15 @@ class DevPreviewRepository implements RozzorRepository {
     return Array.from(this.users.values()).map(sanitizeUserProfile);
   }
 
-  async updateUserAccess(id: string, input: { staffPermissions?: StaffPermission[]; isActive?: boolean }): Promise<UserProfile> {
+  async updateUserAccess(
+    id: string,
+    input: { staffPermissions?: StaffPermission[]; isActive?: boolean; emailVerified?: boolean }
+  ): Promise<UserProfile> {
     const user = this.users.get(id);
-    if (!user) throw new RepoError('Team member not found.', 404);
+    if (!user) throw new RepoError('Account not found.', 404);
     if (input.staffPermissions !== undefined) user.staffPermissions = input.staffPermissions;
     if (input.isActive !== undefined) user.isActive = input.isActive;
+    if (input.emailVerified !== undefined) user.emailVerified = input.emailVerified;
     return sanitizeUserProfile(user);
   }
 

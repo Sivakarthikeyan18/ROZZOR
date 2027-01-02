@@ -179,9 +179,9 @@ export function HomePage() {
             <SafeImage
               src={banners[1]?.imageUrl || banners[0]?.imageUrl || categories[0]?.imageUrl || ''}
               alt="ROZZOR monochrome shirting and tailoring"
-              className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+              className="h-full w-full object-cover grayscale contrast-[1.18] transition-transform duration-700 hover:scale-[1.03]"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070707]/35 via-transparent to-[#070707]/65" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070707]/45 via-transparent to-[#070707]/70" />
             <div className="absolute left-6 top-6 font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#e5e5e5]/85">
               Combed Cotton · 310 GSM Twill · Boxy Cuts
             </div>
@@ -210,7 +210,7 @@ export function HomePage() {
                 <SafeImage
                   src={categories[1]?.imageUrl || banners[0]?.imageUrl || ''}
                   alt="Pure cotton weave close-up"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover grayscale contrast-[1.18]"
                 />
               </div>
             </div>
@@ -274,30 +274,30 @@ export function HomePage() {
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="space-y-5 lg:col-span-5">
               <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.2em] text-silver">
-                Signature Drop · Tap To Inspect
+                5-Look Wardrobe · Tap To Sprint &amp; Fan Out
               </p>
               <h2 className="font-display text-3xl font-bold tracking-[0.03em] text-platinum sm:text-[40px]">
-                Touch Either Piece. Flip Light or Dark.
+                Five Cuts. Click Center To Reveal Every Look.
               </h2>
               <p className="text-sm leading-relaxed text-silver-muted">
-                Tap the hoodie or cargo pants on the model to check cloth weight, seam spec, and direct price. Switching between dark and light theme flips the outfit between Black Hoodie + White Cargo and Crisp White Hoodie + Black Cargo.
+                Click the stage to sprint our character to center and fan out all five menswear looks — Formals, Casuals, Hoodie &amp; Cargo, Summer Linen, and Shorts. Tap any outfit or garment zone for GSM weave specs, sizing, and pricing.
               </p>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div className="rozzor-glass-surface rozzor-squircle-sm p-4">
                   <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-silver-dim">
-                    Dark Palette
+                    5 Signature Cuts
                   </p>
                   <p className="mt-1 text-xs font-semibold text-platinum">
-                    Jet Black Hoodie + White Cargo
+                    Formals · Casuals · Hoodie · Summer · Shorts
                   </p>
                 </div>
                 <div className="rozzor-glass-surface rozzor-squircle-sm p-4">
                   <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-silver-dim">
-                    Light Palette
+                    Theme Inversion
                   </p>
                   <p className="mt-1 text-xs font-semibold text-platinum">
-                    White Hoodie + Black Cargo
+                    Black / White Hoodie + Cargo Sync
                   </p>
                 </div>
               </div>

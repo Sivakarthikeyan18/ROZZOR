@@ -1,8 +1,11 @@
 import type {
   AuditLogEntry,
+  AuthProvider,
   BillingInvoice,
   CartItem,
   CategorySlug,
+  CeoCustomerSummary,
+  EmailNotificationRecord,
   HeroBanner,
   HomeCollection,
   Order,
@@ -88,7 +91,69 @@ export const rozzorApi = {
       previewAuthAllowed: boolean;
       supabaseMode: StorageMode;
     }>('/api/auth/bootstrap-status'),
-  register: (payload: { fullName: string; email: string; password: string; phone?: string }) =>
+  requestEmailVerification: (payload: { email: string; fullName?: string }) =>
+    apiRequest<{
+      sent: boolean;
+      email: string;
+      expiresInMinutes: number;
+      previewCode?: string;
+      transport: string;
+    }>('/api/auth/request-email-verification', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  verifyEmailCode: (payload: { email: string; code: string }) =>
+    apiRequest<{ verified: boolean; email: string }>('/api/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getOAuthProviders: () =>
+    apiRequest<{
+      providers: Record<Exclude<AuthProvider, 'email'>, boolean>;
+      callbackUri: string;
+    }>('/api/auth/oauth/providers'),
+  getOAuthUrl: (provider: Exclude<AuthProvider, 'email'>) =>
+    fetch(`/api/auth/oauth/${encodeURIComponent(provider)}/url`, {
+      credentials: 'include',
+    }).then(async (res) => {
+      const data = (await res.json()) as {
+        url?: string;
+        error?: string;
+        missingEnv?: string[];
+        callbackUri?: string;
+      };
+      if (!res.ok || !data.url) {
+        const msg = data.error || 'OAuth provider is not configured.';
+        const err = new ApiError(msg, res.status);
+        throw Object.assign(err, { missingEnv: data.missingEnv, callbackUri: data.callbackUri });
+      }
+      return data as { url: string; callbackUri?: string };
+    }),
+  getOAuthSession: () =>
+    fetch('/api/auth/oauth/session', { credentials: 'include' }).then(async (res) => {
+      if (!res.ok) return { connected: false as const };
+      return (await res.json()) as {
+        connected: boolean;
+        token?: string;
+        user?: UserProfile;
+      };
+    }),
+  socialLogin: (payload: {
+    provider: Exclude<AuthProvider, 'email'>;
+    email: string;
+    fullName: string;
+  }) =>
+    apiRequest<{ token: string; user: UserProfile }>('/api/auth/social-login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  register: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    phone?: string;
+    verificationCode?: string;
+  }) =>
     apiRequest<{ token: string; user: UserProfile }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -140,7 +205,7 @@ export const rozzorApi = {
     notes?: string;
     items: Array<{ productId: string; variantId: string; quantity: number }>;
   }) =>
-    apiRequest<{ order: Order; duplicate: boolean }>('/api/orders', {
+    apiRequest<{ order: Order; duplicate: boolean; emailNotification?: EmailNotificationRecord | null }>('/api/orders', {
       method: 'POST',
       headers: { 'Idempotency-Key': payload.idempotencyKey },
       body: JSON.stringify(payload),
@@ -356,6 +421,16 @@ export const rozzorApi = {
     }),
 
   getTeam: () => apiRequest<{ users: UserProfile[] }>('/api/ceo/team'),
+  getCeoCustomers: () =>
+    apiRequest<{
+      customers: CeoCustomerSummary[];
+      emailNotifications: EmailNotificationRecord[];
+    }>('/api/ceo/customers'),
+  updateCeoCustomer: (id: string, payload: { isActive?: boolean; emailVerified?: boolean }) =>
+    apiRequest<{ customer: UserProfile }>(`/api/ceo/customers/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   createTeamMember: (payload: {
     fullName: string;
     email: string;

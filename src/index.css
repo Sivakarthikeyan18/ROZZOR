@@ -55,6 +55,27 @@
   color-scheme: light;
 }
 
+/* Inverted Contrast Footer Variables: Dark theme -> White/Silver footer; Light theme -> Jet Black footer */
+:root {
+  --rozzor-contrast-footer-bg: #eceef2;
+  --rozzor-contrast-footer-fg: #0d0d0f;
+  --rozzor-contrast-footer-muted: #46484e;
+  --rozzor-contrast-footer-border: rgba(13, 13, 15, 0.14);
+  --rozzor-contrast-footer-surface: rgba(255, 255, 255, 0.72);
+  --rozzor-contrast-footer-btn-bg: #0d0d0f;
+  --rozzor-contrast-footer-btn-fg: #f4f5f7;
+}
+
+:root[data-theme="light"] {
+  --rozzor-contrast-footer-bg: #0a0a0c;
+  --rozzor-contrast-footer-fg: #f2f3f5;
+  --rozzor-contrast-footer-muted: #a6aab2;
+  --rozzor-contrast-footer-border: rgba(242, 243, 245, 0.14);
+  --rozzor-contrast-footer-surface: rgba(255, 255, 255, 0.06);
+  --rozzor-contrast-footer-btn-bg: #f2f3f5;
+  --rozzor-contrast-footer-btn-fg: #0a0a0c;
+}
+
 @layer base {
   html {
     background-color: var(--color-jet);
@@ -762,6 +783,134 @@
   will-change: transform;
 }
 
+/* Wardrobe Sprint-to-Center & 5-Avatar Fan-Out Physics */
+@keyframes rozzor-sprint-center {
+  0% {
+    transform: translate3d(-44px, 4px, 0) skewX(-6deg) scale(0.95);
+  }
+  28% {
+    transform: translate3d(-22px, -10px, 0) skewX(-4deg) scale(0.98);
+  }
+  56% {
+    transform: translate3d(-6px, 2px, 0) skewX(-2deg) scale(1.01);
+  }
+  80% {
+    transform: translate3d(3px, -5px, 0) skewX(1deg) scale(1.02);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+  }
+}
+
+.rozzor-sprint-center {
+  animation: rozzor-sprint-center 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform;
+}
+
+@keyframes rozzor-avatar-fan {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.rozzor-avatar-fan {
+  animation: rozzor-avatar-fan 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes rozzor-stride-in-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(54px, 6px, 0) scale(0.82);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(-6px, -6px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rozzor-stride-in-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(-54px, 6px, 0) scale(0.82);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(6px, -6px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rozzor-character-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) scale(1.012);
+  }
+}
+
+.rozzor-stride-left {
+  animation:
+    rozzor-stride-in-left 480ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    rozzor-character-breathe 4.4s ease-in-out 520ms infinite;
+  will-change: transform, opacity;
+}
+
+.rozzor-stride-right {
+  animation:
+    rozzor-stride-in-right 480ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    rozzor-character-breathe 4.8s ease-in-out 600ms infinite;
+  will-change: transform, opacity;
+}
+
+.rozzor-contrast-footer {
+  background-color: var(--rozzor-contrast-footer-bg);
+  color: var(--rozzor-contrast-footer-fg);
+}
+
+.rozzor-contrast-footer-muted {
+  color: var(--rozzor-contrast-footer-muted);
+}
+
+.rozzor-contrast-footer-card {
+  background-color: var(--rozzor-contrast-footer-surface);
+  border: 1px solid var(--rozzor-contrast-footer-border);
+}
+
+.rozzor-contrast-footer-btn {
+  background-color: var(--rozzor-contrast-footer-btn-bg);
+  color: var(--rozzor-contrast-footer-btn-fg);
+}
+
+/* Force crisp legibility of top-left ROZZOR logo inside the inverted contrast footer */
+.rozzor-contrast-footer .rozzor-silver-text {
+  background: linear-gradient(135deg, #0d0d0f 0%, #26282e 65%, #4a4d54 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-theme="light"] .rozzor-contrast-footer .rozzor-silver-text {
+  background: linear-gradient(135deg, #ffffff 0%, #e5e7eb 60%, #b4b9c2 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 /* Subtle intersection-based reveal */
 .rozzor-reveal {
   opacity: 0;
@@ -806,6 +955,10 @@
   .rozzor-pendulum-c,
   .rozzor-foil-glint::after,
   .rozzor-figure-float,
+  .rozzor-sprint-center,
+  .rozzor-avatar-fan,
+  .rozzor-stride-left,
+  .rozzor-stride-right,
   .rozzor-skeleton::after {
     animation: none !important;
     transform: none !important;

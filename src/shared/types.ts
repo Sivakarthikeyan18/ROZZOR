@@ -21,6 +21,8 @@ export type RestockStatus = 'requested' | 'approved' | 'received' | 'declined';
 
 export type StorageMode = 'supabase' | 'dev_preview_memory' | 'unconfigured';
 
+export type AuthProvider = 'email' | 'google' | 'apple' | 'microsoft' | 'github';
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -30,6 +32,8 @@ export interface UserProfile {
   role: PortalRole;
   staffPermissions: StaffPermission[];
   isActive: boolean;
+  emailVerified?: boolean;
+  authProvider?: AuthProvider;
   createdAt: string;
 }
 
@@ -225,6 +229,33 @@ export interface AuditLogEntry {
   entityType: string;
   summary: string;
   createdAt: string;
+}
+
+export interface EmailNotificationRecord {
+  id: string;
+  recipientEmail: string;
+  subject: string;
+  orderNumber: string;
+  status: 'queued' | 'dispatched' | 'logged';
+  summary: string;
+  createdAt: string;
+}
+
+export interface CeoCustomerSummary {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  address: string;
+  authProvider: AuthProvider;
+  emailVerified: boolean;
+  isActive: boolean;
+  createdAt: string;
+  orderCount: number;
+  totalSpentInr: number;
+  lastOrderAt: string | null;
+  lastOrderNumber: string | null;
+  orders: Order[];
 }
 
 export interface SiteSettings {
